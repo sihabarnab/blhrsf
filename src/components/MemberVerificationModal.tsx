@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   ShieldCheck, 
   X, 
@@ -23,6 +24,9 @@ import QRCode from 'qrcode';
 import { Language, CommitteeMember } from '../types';
 import { centralCommitteeMembers } from '../data/committee';
 import { OfficialLogo } from './OfficialLogo';
+import { getMemberCode, getMemberVerificationUrl } from '../utils/memberUtils';
+
+export { getMemberCode, getMemberVerificationUrl };
 
 interface MemberVerificationModalProps {
   member?: CommitteeMember | null;
@@ -33,17 +37,6 @@ interface MemberVerificationModalProps {
   onSelectMember?: (member: CommitteeMember) => void;
   members?: CommitteeMember[];
 }
-
-export const getMemberCode = (member: CommitteeMember): string => {
-  return member.memberCode || `BLHRSF-CEC-${member.rank.toString().padStart(3, '0')}`;
-};
-
-export const getMemberVerificationUrl = (memberId: string): string => {
-  if (typeof window !== 'undefined') {
-    return `${window.location.origin}/?member=${encodeURIComponent(memberId)}`;
-  }
-  return `https://blhrsf.bd/?member=${encodeURIComponent(memberId)}`;
-};
 
 export const MemberVerificationModal: React.FC<MemberVerificationModalProps> = ({
   member,
@@ -64,12 +57,21 @@ export const MemberVerificationModal: React.FC<MemberVerificationModalProps> = (
   const [copiedId, setCopiedId] = useState(false);
   const [selectorSearch, setSelectorSearch] = useState('');
   const [showMemberPicker, setShowMemberPicker] = useState(false);
+  const [avatarLoadError, setAvatarLoadError] = useState(false);
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [pdfNotice, setPdfNotice] = useState<string | null>(null);
   const cardPrintRef = useRef<HTMLDivElement>(null);
 
   // Sync state if external member changes
   useEffect(() => {
     setSelectedMemberOverride(null);
+    setPdfNotice(null);
   }, [activeProp]);
+
+  // Reset image error state when switching members
+  useEffect(() => {
+    setAvatarLoadError(false);
+  }, [currentMember?.id, currentMember?.avatarUrl]);
 
   // Generate QR Code whenever currentMember changes
   useEffect(() => {
@@ -91,7 +93,7 @@ export const MemberVerificationModal: React.FC<MemberVerificationModalProps> = (
       .catch((err) => {
         console.error('Failed to generate QR code', err);
       });
-  }, [currentMember.id]);
+  }, [currentMember?.id]);
 
   // Keyboard close on Escape
   useEffect(() => {
@@ -104,7 +106,16 @@ export const MemberVerificationModal: React.FC<MemberVerificationModalProps> = (
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+  // Activate dedicated ID Card Print CSS mode while modal is open
+  useEffect(() => {
+    if (!isOpen || typeof document === 'undefined') return;
+    document.body.classList.add('printing-id-card');
+    return () => {
+      document.body.classList.remove('printing-id-card');
+    };
+  }, [isOpen]);
+
+  if (!isOpen || !currentMember) return null;
 
   const memberCode = getMemberCode(currentMember);
   const verifyUrl = getMemberVerificationUrl(currentMember.id);
@@ -131,8 +142,73 @@ export const MemberVerificationModal: React.FC<MemberVerificationModalProps> = (
     document.body.removeChild(a);
   };
 
+  const handleDownloadIdCardPdf = async () => {
+    if (isGeneratingPdf) return;
+    setIsGeneratingPdf(true);
+    setPdfNotice(null);
+    try {
+      const { generateOfficialIdCardPdf } = await import('../utils/idCardPdf');
+      const fileName = await generateOfficialIdCardPdf({
+        member: currentMember,
+        memberCode,
+        verifyUrl,
+        qrDataUrl,
+        language
+      });
+      setPdfNotice(
+        language === 'bn'
+          ? `অফিসিয়াল আইডি কার্ড PDF ডাউনলোড হয়েছে (${fileName})`
+          : `Downloaded ID Card PDF (${fileName})`
+      );
+      setTimeout(() => setPdfNotice(null), 5000);
+    } catch (err) {
+      console.error('Failed to generate ID card PDF:', err);
+      setPdfNotice(
+        language === 'bn'
+          ? 'PDF তৈরি করতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।'
+          : 'Failed to generate ID Card PDF.'
+      );
+    } finally {
+      setIsGeneratingPdf(false);
+    }
+  };
+
   const handlePrint = () => {
-    window.print();
+    if (typeof document === 'undefined') return;
+    document.body.classList.add('printing-id-card');
+    const prevTitle = document.title;
+    const safeName = (currentMember.name.en || 'Member').replace(/[^a-zA-Z0-9_-]+/g, '_');
+    document.title = `BLHRSF-ID-Card-${memberCode}-${safeName}`;
+
+    let printDialogOpened = false;
+    const onBeforePrint = () => {
+      printDialogOpened = true;
+    };
+    const restoreTitle = () => {
+      document.title = prevTitle;
+      window.removeEventListener('beforeprint', onBeforePrint);
+      window.removeEventListener('afterprint', restoreTitle);
+    };
+
+    window.addEventListener('beforeprint', onBeforePrint);
+    window.addEventListener('afterprint', restoreTitle);
+
+    try {
+      window.print();
+    } catch {
+      printDialogOpened = false;
+    }
+
+    // In sandboxed preview iframes, window.print() is silently blocked and beforeprint never fires.
+    // Automatically fall back to direct downloadable PDF generation so the button always works!
+    setTimeout(() => {
+      document.title = prevTitle;
+      window.removeEventListener('beforeprint', onBeforePrint);
+      window.removeEventListener('afterprint', restoreTitle);
+      if (!printDialogOpened) {
+        void handleDownloadIdCardPdf();
+      }
+    }, 300);
   };
 
   const getCategoryLabel = (category: string) => {
@@ -210,7 +286,11 @@ export const MemberVerificationModal: React.FC<MemberVerificationModalProps> = (
               title={language === 'bn' ? 'অন্য সদস্য নির্বাচন' : 'Switch Member'}
             >
               <Search className="w-3.5 h-3.5 text-amber-400" />
-              <span className="hidden sm:inline">{language === 'bn' ? 'অন্যান্য সদস্য (২৭)' : 'Other Members (27)'}</span>
+              <span className="hidden sm:inline">
+                {language === 'bn'
+                  ? `অন্যান্য সদস্য (${allMembers.length.toString().replace(/\d/g, d => ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'][parseInt(d, 10)])})`
+                  : `Other Members (${allMembers.length})`}
+              </span>
             </button>
             <button
               id="close-member-verification-btn"
@@ -390,20 +470,19 @@ export const MemberVerificationModal: React.FC<MemberVerificationModalProps> = (
                 {/* Official Portrait Avatar */}
                 <div className="relative flex-shrink-0">
                   <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden bg-gradient-to-br from-neutral-800 to-neutral-950 border-3 border-amber-400 shadow-md relative flex items-center justify-center">
-                    {currentMember.avatarUrl ? (
+                    {currentMember.avatarUrl && !avatarLoadError ? (
                       <img
                         src={currentMember.avatarUrl}
                         alt={currentMember.name[language]}
                         referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover"
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).style.display = 'none';
-                        }}
+                        className="w-full h-full object-cover object-top"
+                        onError={() => setAvatarLoadError(true)}
                       />
-                    ) : null}
-                    <span className="text-white font-black text-2xl select-none">
-                      {getInitials(currentMember)}
-                    </span>
+                    ) : (
+                      <span className="text-white font-black text-2xl select-none">
+                        {getInitials(currentMember)}
+                      </span>
+                    )}
                   </div>
                   <div className="absolute -bottom-2 -right-2 bg-emerald-600 text-white rounded-full p-1 shadow-md border-2 border-white" title="Verified Badge">
                     <CheckCircle2 className="w-4 h-4" />
@@ -562,12 +641,35 @@ export const MemberVerificationModal: React.FC<MemberVerificationModalProps> = (
                 </button>
 
                 <button
-                  onClick={handlePrint}
-                  className="w-full py-2 px-3 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                  type="button"
+                  onClick={handleDownloadIdCardPdf}
+                  disabled={isGeneratingPdf}
+                  className="w-full py-2.5 px-4 bg-[#c8102e] hover:bg-[#a50d24] text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                 >
-                  <Printer className="w-3.5 h-3.5 text-neutral-500" />
+                  <Download className="w-4 h-4 text-amber-200" />
+                  <span>
+                    {isGeneratingPdf
+                      ? (language === 'bn' ? 'আইডি কার্ড PDF তৈরি হচ্ছে...' : 'Generating ID Card PDF...')
+                      : (language === 'bn' ? 'অফিসিয়াল আইডি কার্ড PDF ডাউনলোড' : 'Download Official ID Card PDF')}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handlePrint}
+                  disabled={isGeneratingPdf}
+                  className="w-full py-2 px-3 text-neutral-700 hover:text-neutral-900 bg-neutral-50 hover:bg-neutral-100 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer border border-neutral-200 disabled:opacity-60"
+                >
+                  <Printer className="w-3.5 h-3.5 text-neutral-600" />
                   <span>{language === 'bn' ? 'আইডি কার্ড প্রিন্ট করুন' : 'Print Official ID Card'}</span>
                 </button>
+
+                {pdfNotice && (
+                  <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-800 flex items-center gap-1.5 text-left">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                    <span className="break-all">{pdfNotice}</span>
+                  </div>
+                )}
               </div>
 
               {/* Mobile Scanner Instructions */}
@@ -604,6 +706,227 @@ export const MemberVerificationModal: React.FC<MemberVerificationModalProps> = (
           </button>
         </div>
       </div>
+
+      {/* Dedicated Usable Front & Back Official ID Card Print Sheet (PDF Output Only) */}
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <div id="id-card-print-portal" className="hidden print:block bg-white text-neutral-900 p-4">
+            {/* Sheet Top Title & Cut Instructions */}
+            <div className="border-b-2 border-neutral-900 pb-3 mb-6 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <OfficialLogo className="w-12 h-12 flex-shrink-0" showShadow={false} />
+                <div>
+                  <h1 className="text-base font-black text-[#c8102e] leading-tight">
+                    বাংলাদেশ লিগ্যাল এইড অ্যান্ড হিউম্যান রাইটস সার্ভিসেস ফাউন্ডেশন (BLHRSF)
+                  </h1>
+                  <p className="text-[11px] font-semibold text-neutral-700">
+                    Official Accredited Identity Card Sheet — Front &amp; Back Printable Card
+                  </p>
+                </div>
+              </div>
+              <div className="text-right">
+                <div className="text-xs font-mono font-black bg-neutral-900 text-white px-2.5 py-1 rounded">
+                  {memberCode}
+                </div>
+                <div className="text-[10px] text-neutral-500 mt-1">
+                  Reg No: S-12884 • Status: Active
+                </div>
+              </div>
+            </div>
+
+            <p className="text-[11px] text-neutral-600 text-center mb-6 bg-neutral-50 py-1.5 px-3 rounded border border-neutral-200">
+              নির্দেশনা: কাঁচি দিয়ে দাগাঙ্কিত (Dashed) অংশ বরাবর কেটে সম্মুখভাগ ও পশ্চাৎভাগ একত্রে ল্যামিনেট করে বা আইডি কার্ড হোল্ডারে সরাসরি ব্যবহার করুন।
+            </p>
+
+            {/* Front & Back Cards Side-by-Side */}
+            <div className="flex items-start justify-center gap-8">
+              {/* FRONT SIDE OF ID CARD */}
+              <div className="flex flex-col items-center">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-neutral-500 mb-2">
+                  FRONT SIDE (সম্মুখভাগ)
+                </span>
+                <div className="p-2 border border-dashed border-neutral-400 rounded-2xl">
+                  <div className="w-[272px] h-[432px] rounded-xl border-2 border-neutral-900 bg-white overflow-hidden flex flex-col justify-between relative">
+                    {/* Subtle Background Watermark */}
+                    <div className="absolute inset-0 flex items-center justify-center opacity-5 pointer-events-none">
+                      <OfficialLogo className="w-48 h-48" showShadow={false} />
+                    </div>
+
+                    {/* Top Crimson & Navy Institutional Header */}
+                    <div>
+                      <div className="bg-neutral-900 pt-2 pb-1 px-3 flex justify-center">
+                        {/* Lanyard Punch Slot Guide */}
+                        <div className="w-10 h-1.5 rounded-full bg-white/80 border border-neutral-400" />
+                      </div>
+                      <div className="bg-[#c8102e] text-white px-3 py-2.5 flex items-center gap-2 border-b-2 border-amber-400">
+                        <OfficialLogo className="w-10 h-10 flex-shrink-0" showShadow={false} />
+                        <div className="min-w-0">
+                          <div className="text-[9px] font-black tracking-widest text-amber-300 uppercase">
+                            BLHRSF • OFFICIAL ID CARD
+                          </div>
+                          <div className="text-[10.5px] font-bold leading-tight">
+                            বাংলাদেশ লিগ্যাল এইড অ্যান্ড হিউম্যান রাইটস সার্ভিসেস ফাউন্ডেশন
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Center Portrait Photo & Member Identity */}
+                    <div className="px-4 py-2.5 flex flex-col items-center text-center relative z-10">
+                      <div className="relative mb-2.5">
+                        <div className="w-24 h-24 rounded-xl overflow-hidden border-3 border-amber-400 bg-neutral-900 flex items-center justify-center shadow">
+                          {currentMember.avatarUrl && !avatarLoadError ? (
+                            <img
+                              src={currentMember.avatarUrl}
+                              alt={currentMember.name[language]}
+                              className="w-full h-full object-cover object-top"
+                            />
+                          ) : (
+                            <span className="text-white font-black text-xl select-none">
+                              {getInitials(currentMember)}
+                            </span>
+                          )}
+                        </div>
+                        <div className="absolute -bottom-1.5 -right-1.5 bg-emerald-600 text-white rounded-full p-0.5 border-2 border-white">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                        </div>
+                      </div>
+
+                      <h2 className="text-[15px] font-black text-neutral-900 leading-tight">
+                        {currentMember.name.bn}
+                      </h2>
+                      <p className="text-[11px] font-bold text-neutral-600 mt-0.5">
+                        {currentMember.name.en}
+                      </p>
+
+                      <div className="mt-2 bg-[#c8102e] text-white px-3 py-1 rounded-full text-[11px] font-extrabold tracking-wide">
+                        {currentMember.designation.bn}
+                      </div>
+                      <div className="text-[10px] font-semibold text-neutral-500 mt-0.5">
+                        {currentMember.designation.en}
+                      </div>
+
+                      {/* Member Meta Grid */}
+                      <div className="w-full mt-3 bg-neutral-50 border border-neutral-200 rounded-lg p-2 text-[10px] space-y-1 text-left">
+                        <div className="flex justify-between">
+                          <span className="text-neutral-500">সদস্য আইডি:</span>
+                          <strong className="font-mono text-neutral-900">{memberCode}</strong>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-neutral-500">পরিষদ মেয়াদ:</span>
+                          <strong className="text-neutral-800">২০২৬ - ২০২৮</strong>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-neutral-500">অবস্থান / কর্মস্থল:</span>
+                          <strong className="text-neutral-800 truncate max-w-[130px]">
+                            {currentMember.location || 'ঢাকা, বাংলাদেশ'}
+                          </strong>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Bottom Signature & Validity Strip */}
+                    <div className="px-3 pb-2.5 pt-1 border-t border-neutral-200 bg-neutral-50 flex items-end justify-between relative z-10">
+                      <div className="text-[9px] font-bold text-emerald-700 flex items-center gap-1">
+                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>VALID &amp; VERIFIED</span>
+                      </div>
+                      <div className="text-center">
+                        <div className="w-24 border-b border-neutral-700 h-4 flex items-center justify-center">
+                          <span className="text-[8px] font-serif italic text-neutral-500">Authorized Sign</span>
+                        </div>
+                        <span className="text-[8.5px] font-bold text-neutral-800 block mt-0.5">
+                          চেয়ারম্যান / মহাসচিব
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* BACK SIDE OF ID CARD */}
+              <div className="flex flex-col items-center">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-neutral-500 mb-2">
+                  BACK SIDE (পশ্চাৎভাগ)
+                </span>
+                <div className="p-2 border border-dashed border-neutral-400 rounded-2xl">
+                  <div className="w-[272px] h-[432px] rounded-xl border-2 border-neutral-900 bg-white overflow-hidden flex flex-col justify-between relative">
+                    {/* Top Dark Header */}
+                    <div>
+                      <div className="bg-neutral-900 pt-2 pb-1 px-3 flex justify-center">
+                        <div className="w-10 h-1.5 rounded-full bg-white/80 border border-neutral-400" />
+                      </div>
+                      <div className="bg-neutral-900 text-white px-3 py-2 text-center border-b-2 border-[#c8102e]">
+                        <div className="text-[9px] font-black tracking-widest text-amber-400 uppercase">
+                          DIGITAL QR VERIFICATION
+                        </div>
+                        <div className="text-[10px] text-neutral-300">
+                          অনলাইন সত্যতা ও বৈধতা যাচাইকরণ
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* QR Code Center Block */}
+                    <div className="px-4 py-2 flex flex-col items-center text-center">
+                      <div className="p-2 bg-white border-2 border-neutral-900 rounded-xl relative">
+                        {qrDataUrl ? (
+                          <img
+                            src={qrDataUrl}
+                            alt={`QR Code for ${memberCode}`}
+                            className="w-36 h-36 object-contain"
+                          />
+                        ) : null}
+                        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-6 h-6 bg-white rounded-full border border-[#c8102e] flex items-center justify-center">
+                          <OfficialLogo className="w-4 h-4" showShadow={false} />
+                        </div>
+                      </div>
+                      <p className="text-[9.5px] font-bold text-neutral-800 mt-1.5">
+                        স্মার্টফোন ক্যামেরা দিয়ে স্ক্যান করে যাচাই করুন
+                      </p>
+                      <p className="text-[8px] font-mono text-neutral-500 break-all mt-0.5 px-2">
+                        {verifyUrl}
+                      </p>
+                    </div>
+
+                    {/* Head Office & Emergency Info */}
+                    <div className="px-3 space-y-1.5 text-[9.5px] text-neutral-700">
+                      <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-2 space-y-1">
+                        <div className="font-bold text-neutral-900 text-[10px]">
+                          কেন্দ্রীয় কার্যালয় ও হটলাইন:
+                        </div>
+                        <div>১৪ কোর্ট হাউজ স্ট্রীট, জজ কোর্ট এলাকা, ঢাকা-১১০০</div>
+                        <div className="font-mono font-bold text-[#c8102e]">
+                          হটলাইন: +৮৮০ ১৬৭৬-৬৭৭৩৮৯, +৮৮০ ১৯১২-৫৪৯৬৮৩
+                        </div>
+                        <div className="font-mono text-[9px]">
+                          Web: https://blhrsf.bd • Email: info@blhrsf.bd
+                        </div>
+                      </div>
+
+                      <p className="text-[8.5px] text-neutral-500 text-center leading-snug px-1">
+                        এই পরিচয়পত্রটি BLHRSF-এর প্রাতিষ্ঠানিক সম্পত্তি। কোথাও পাওয়া গেলে অনুগ্রহ করে নিকটস্থ কার্যালয় অথবা উপরোক্ত হটলাইনে যোগাযোগ করুন।
+                      </p>
+                    </div>
+
+                    {/* Bottom Crimson Footer Strip */}
+                    <div className="bg-[#c8102e] text-white text-center py-1.5 px-2 text-[9px] font-bold tracking-wider">
+                      গভঃ রেজিস্ট্রেশন নং: এস-১২৮৮৪ • ন্যায়বিচার • মানবাধিকার
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Sheet Bottom Metadata */}
+            <div className="mt-6 pt-3 border-t border-neutral-300 flex items-center justify-between text-[10px] text-neutral-500">
+              <span>Generated from Official BLHRSF Digital Registry (blhrsf.bd)</span>
+              <span>
+                Printed: {new Date().toLocaleDateString('bn-BD', { year: 'numeric', month: 'long', day: 'numeric' })}
+              </span>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

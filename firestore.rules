@@ -7,7 +7,7 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // Helper functions
+    // Core security helpers
     function isValidId(id) {
       return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -24,15 +24,33 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Bootstrapped Admin check incorporating the primary developer/admin email
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data.keys()) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // Verified Executive Admin RBAC check (email_verified strictly enforced)
     function isAdmin() {
       return isSignedIn() && (
-        (request.auth.token.keys().hasAll(['email']) && request.auth.token.email.lower() == 'sihabarnab123@gmail.com') ||
+        (
+          request.auth.token.keys().hasAll(['email', 'email_verified']) &&
+          request.auth.token.email_verified == true &&
+          request.auth.token.email.lower() in [
+            'sihabarnab123@gmail.com',
+            'info@blhrsf.bd',
+            'admin@blhrsf.bd'
+          ]
+        ) ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }
 
-    // 1. Legal Aid Applications Collection (Citizen Applications)
+    // 0. Connection health check document
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, write: if false;
+    }
+
+    // 1. Legal Aid Applications Collection (PII isolated to Admins for read/update/delete)
     match /legalAidApplications/{applicationId} {
       function isValidApplication(data) {
         return data.keys().hasAll([
@@ -40,50 +58,81 @@ service cloud.firestore {
           'nidOrBirthReg', 'phone', 'division', 'district', 'upazila',
           'caseCategory', 'briefDescription', 'status', 'createdAt'
         ]) &&
+        data.keys().hasOnly([
+          'trackingNumber', 'fullName', 'fatherOrHusbandName',
+          'nidOrBirthReg', 'phone', 'email', 'division', 'district', 'upazila',
+          'incidentDate', 'caseCategory', 'briefDescription',
+          'reliefSought', 'monthlyIncome', 'status', 'createdAt'
+        ]) &&
         data.trackingNumber is string && data.trackingNumber.size() >= 5 && data.trackingNumber.size() <= 64 &&
         data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 150 &&
-        data.fatherOrHusbandName is string && data.fatherOrHusbandName.size() <= 150 &&
+        data.fatherOrHusbandName is string && data.fatherOrHusbandName.size() >= 2 && data.fatherOrHusbandName.size() <= 150 &&
         data.nidOrBirthReg is string && data.nidOrBirthReg.size() >= 5 && data.nidOrBirthReg.size() <= 30 &&
         data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 20 &&
-        data.division is string && data.division.size() <= 50 &&
-        data.district is string && data.district.size() <= 50 &&
-        data.upazila is string && data.upazila.size() <= 50 &&
-        data.caseCategory is string && data.caseCategory.size() <= 100 &&
-        data.briefDescription is string && data.briefDescription.size() <= 5000 &&
+        isOptionalString(data, 'email', 100) &&
+        data.division is string && data.division.size() >= 2 && data.division.size() <= 50 &&
+        data.district is string && data.district.size() >= 2 && data.district.size() <= 50 &&
+        data.upazila is string && data.upazila.size() >= 1 && data.upazila.size() <= 50 &&
+        isOptionalString(data, 'incidentDate', 50) &&
+        data.caseCategory is string && data.caseCategory.size() >= 2 && data.caseCategory.size() <= 100 &&
+        data.briefDescription is string && data.briefDescription.size() >= 5 && data.briefDescription.size() <= 5000 &&
+        isOptionalString(data, 'reliefSought', 2000) &&
+        isOptionalString(data, 'monthlyIncome', 50) &&
         data.status in ['submitted', 'under_review', 'assigned', 'in_court', 'resolved', 'rejected'] &&
-        data.createdAt is string && data.createdAt.size() <= 40;
+        data.createdAt is string && data.createdAt.size() >= 8 && data.createdAt.size() <= 40;
       }
 
-      // Allow public creation of legal aid applications with validation
-      allow create: if isValidId(applicationId) && isValidApplication(incoming());
+      allow create: if isValidId(applicationId)
+        && isValidApplication(incoming())
+        && (incoming().status == 'submitted' || isAdmin());
 
-      // Read access for review and administration
-      allow get: if isValidId(applicationId);
-      allow list: if true;
-      allow update: if isValidId(applicationId) && isValidApplication(incoming());
-      allow delete: if isAdmin();
+      allow get: if isValidId(applicationId) && isAdmin();
+      allow list: if isAdmin();
+      allow update: if isAdmin()
+        && isValidId(applicationId)
+        && isValidApplication(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().trackingNumber == existing().trackingNumber;
+      allow delete: if isValidId(applicationId) && isAdmin();
     }
 
-    // 2. Public Case Tracking Records (No sensitive PII, search-friendly)
+    // 2. Public Case Tracking Records (Synchronized status records without contact PII)
     match /cases/{caseId} {
       function isValidCase(data) {
         return data.keys().hasAll(['trackingNumber', 'title', 'district', 'category', 'status', 'lastUpdated']) &&
+        data.keys().hasOnly([
+          'trackingNumber', 'title', 'applicantName', 'district',
+          'category', 'status', 'hearingDate', 'assignedLawyer', 'summary', 'lastUpdated'
+        ]) &&
         data.trackingNumber is string && data.trackingNumber.size() >= 5 && data.trackingNumber.size() <= 64 &&
-        data.title is string && data.title.size() <= 250 &&
-        data.district is string && data.district.size() <= 50 &&
-        data.category is string && data.category.size() <= 100 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 250 &&
+        isOptionalString(data, 'applicantName', 150) &&
+        data.district is string && data.district.size() >= 2 && data.district.size() <= 50 &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 100 &&
         data.status in ['submitted', 'under_review', 'investigation', 'in_court', 'resolved', 'closed'] &&
-        data.lastUpdated is string && data.lastUpdated.size() <= 40;
+        isOptionalString(data, 'hearingDate', 50) &&
+        isOptionalString(data, 'assignedLawyer', 150) &&
+        isOptionalString(data, 'summary', 1000) &&
+        data.lastUpdated is string && data.lastUpdated.size() >= 8 && data.lastUpdated.size() <= 40;
       }
 
-      // Public status lookup by tracking number
       allow get: if isValidId(caseId);
       allow list: if resource.data.status in ['submitted', 'under_review', 'investigation', 'in_court', 'resolved', 'closed'];
 
-      // Allow write when creating or updating a case
-      allow create: if isValidId(caseId) && isValidCase(incoming());
-      allow update: if isValidId(caseId) && isValidCase(incoming());
-      allow delete: if isAdmin();
+      // Created atomically alongside legalAidApplication, or directly by Admin
+      allow create: if isValidId(caseId)
+        && isValidCase(incoming())
+        && (
+          isAdmin() ||
+          (incoming().status == 'submitted' && existsAfter(/databases/$(database)/documents/legalAidApplications/$(caseId)))
+        );
+
+      allow update: if isAdmin()
+        && isValidId(caseId)
+        && isValidCase(incoming())
+        && incoming().trackingNumber == existing().trackingNumber;
+
+      allow delete: if isValidId(caseId) && isAdmin();
     }
 
     // 3. Central & District Committee Member Directory & QR Verification
@@ -92,71 +141,201 @@ service cloud.firestore {
         return data.keys().hasAll([
           'id', 'rank', 'nameBn', 'nameEn', 'designationBn', 'designationEn', 'memberCode', 'status'
         ]) &&
-        data.id is string && data.id.size() <= 64 &&
-        data.rank is number &&
-        data.nameBn is string && data.nameBn.size() <= 150 &&
-        data.nameEn is string && data.nameEn.size() <= 150 &&
-        data.designationBn is string && data.designationBn.size() <= 150 &&
-        data.designationEn is string && data.designationEn.size() <= 150 &&
-        data.memberCode is string && data.memberCode.size() <= 64 &&
-        data.status in ['active', 'honorary', 'leave', 'removed', 'inactive'];
+        data.keys().hasOnly([
+          'id', 'rank', 'nameBn', 'nameEn', 'designationBn', 'designationEn',
+          'memberCode', 'status', 'category', 'mobile', 'email', 'avatarUrl', 'location', 'removedAt'
+        ]) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 64 &&
+        data.rank is number && data.rank >= 1 && data.rank <= 9999 &&
+        data.nameBn is string && data.nameBn.size() >= 1 && data.nameBn.size() <= 150 &&
+        data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 150 &&
+        data.designationBn is string && data.designationBn.size() >= 1 && data.designationBn.size() <= 150 &&
+        data.designationEn is string && data.designationEn.size() >= 1 && data.designationEn.size() <= 150 &&
+        data.memberCode is string && data.memberCode.size() >= 3 && data.memberCode.size() <= 64 &&
+        data.status in ['active', 'honorary', 'leave', 'removed', 'inactive'] &&
+        isOptionalString(data, 'category', 64) &&
+        isOptionalString(data, 'mobile', 30) &&
+        isOptionalString(data, 'email', 100) &&
+        isOptionalString(data, 'avatarUrl', 105000) &&
+        isOptionalString(data, 'location', 150) &&
+        isOptionalString(data, 'removedAt', 40);
       }
 
-      // Members are public for QR accreditation verification
       allow get: if isValidId(memberId);
-      allow list: if true;
-      allow create, update: if isValidId(memberId) && isValidMember(incoming());
-      allow delete: if isValidId(memberId);
+      allow list: if resource.data.status in ['active', 'honorary', 'leave', 'removed', 'inactive'];
+      allow create, update: if isAdmin() && isValidId(memberId) && isValidMember(incoming());
+      allow delete: if isAdmin() && isValidId(memberId);
     }
 
-    // 4. Membership Applications Collection (Citizen & Lawyer Panel Applications)
+    // 4. Membership Applications Collection (PII isolated to Admins)
     match /membershipApplications/{applicationId} {
       function isValidMembershipApp(data) {
         return data.keys().hasAll([
           'applicationId', 'fullNameBn', 'fullNameEn', 'phone', 'nid',
           'profession', 'membershipType', 'division', 'district', 'status', 'submittedAt'
         ]) &&
-        data.applicationId is string && data.applicationId.size() <= 64 &&
-        data.fullNameBn is string && data.fullNameBn.size() <= 150 &&
-        data.fullNameEn is string && data.fullNameEn.size() <= 150 &&
+        data.keys().hasOnly([
+          'applicationId', 'fullNameBn', 'fullNameEn', 'phone', 'email', 'nid',
+          'profession', 'membershipType', 'division', 'district', 'experience',
+          'motivation', 'avatarUrl', 'status', 'submittedAt',
+          'approvedAt', 'assignedMemberCode', 'assignedDesignation'
+        ]) &&
+        data.applicationId is string && data.applicationId.size() >= 4 && data.applicationId.size() <= 64 &&
+        data.fullNameBn is string && data.fullNameBn.size() >= 2 && data.fullNameBn.size() <= 150 &&
+        data.fullNameEn is string && data.fullNameEn.size() >= 2 && data.fullNameEn.size() <= 150 &&
         data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 30 &&
+        isOptionalString(data, 'email', 100) &&
         data.nid is string && data.nid.size() >= 4 && data.nid.size() <= 30 &&
-        data.profession is string && data.profession.size() <= 100 &&
+        data.profession is string && data.profession.size() >= 2 && data.profession.size() <= 100 &&
         data.membershipType in ['central_committee', 'panel_lawyer', 'district_executive', 'general_member'] &&
-        data.division is string && data.division.size() <= 50 &&
-        data.district is string && data.district.size() <= 50 &&
+        data.division is string && data.division.size() >= 2 && data.division.size() <= 50 &&
+        data.district is string && data.district.size() >= 2 && data.district.size() <= 50 &&
+        isOptionalString(data, 'experience', 3000) &&
+        isOptionalString(data, 'motivation', 3000) &&
+        isOptionalString(data, 'avatarUrl', 105000) &&
         data.status in ['pending', 'approved', 'rejected'] &&
-        data.submittedAt is string && data.submittedAt.size() <= 40;
+        data.submittedAt is string && data.submittedAt.size() >= 8 && data.submittedAt.size() <= 40 &&
+        isOptionalString(data, 'approvedAt', 40) &&
+        isOptionalString(data, 'assignedMemberCode', 64) &&
+        isOptionalString(data, 'assignedDesignation', 150);
       }
 
-      allow create: if isValidId(applicationId) && isValidMembershipApp(incoming());
-      allow get: if isValidId(applicationId);
-      allow list: if true;
-      allow update: if isValidId(applicationId) && isValidMembershipApp(incoming());
-      allow delete: if isValidId(applicationId);
+      allow create: if isValidId(applicationId)
+        && isValidMembershipApp(incoming())
+        && (
+          isAdmin() ||
+          (
+            incoming().status == 'pending' &&
+            !('approvedAt' in incoming().keys()) &&
+            !('assignedMemberCode' in incoming().keys()) &&
+            !('assignedDesignation' in incoming().keys())
+          )
+        );
+
+      allow get: if isValidId(applicationId) && isAdmin();
+      allow list: if isAdmin();
+      allow update: if isAdmin()
+        && isValidId(applicationId)
+        && isValidMembershipApp(incoming())
+        && incoming().applicationId == existing().applicationId
+        && incoming().submittedAt == existing().submittedAt;
+      allow delete: if isValidId(applicationId) && isAdmin();
     }
 
-    // 5. Charitable Donations Records
+    // 5. Charitable Donations Records (PII isolated to Admins)
     match /donations/{donationId} {
       function isValidDonation(data) {
         return data.keys().hasAll(['donorName', 'amount', 'paymentMethod', 'createdAt']) &&
-        data.donorName is string && data.donorName.size() <= 150 &&
-        data.amount is number && data.amount > 0 &&
-        data.paymentMethod is string && data.paymentMethod.size() <= 50 &&
-        data.createdAt is string && data.createdAt.size() <= 40;
+        data.keys().hasOnly([
+          'donorName', 'amount', 'paymentMethod', 'createdAt',
+          'phone', 'email', 'transactionId', 'purpose'
+        ]) &&
+        data.donorName is string && data.donorName.size() >= 1 && data.donorName.size() <= 150 &&
+        data.amount is number && data.amount > 0 && data.amount <= 100000000 &&
+        data.paymentMethod is string && data.paymentMethod.size() >= 2 && data.paymentMethod.size() <= 50 &&
+        data.createdAt is string && data.createdAt.size() >= 8 && data.createdAt.size() <= 40 &&
+        isOptionalString(data, 'phone', 20) &&
+        isOptionalString(data, 'email', 100) &&
+        isOptionalString(data, 'transactionId', 100) &&
+        isOptionalString(data, 'purpose', 150);
       }
 
       allow create: if isValidId(donationId) && isValidDonation(incoming());
-      allow get: if isValidId(donationId);
-      allow list: if true;
-      allow update, delete: if isAdmin();
+      allow get: if isValidId(donationId) && isAdmin();
+      allow list: if isAdmin();
+      allow update: if isAdmin() && isValidId(donationId) && isValidDonation(incoming());
+      allow delete: if isAdmin() && isValidId(donationId);
     }
 
-    // 6. Admins collection for role checking
+    // 6. Contact Secretariat Messages (PII isolated to Admins)
+    match /contactMessages/{messageId} {
+      function isValidContactMessage(data) {
+        return data.keys().hasAll(['fullName', 'phone', 'district', 'subject', 'message', 'status', 'submittedAt']) &&
+        data.keys().hasOnly(['fullName', 'phone', 'email', 'district', 'subject', 'message', 'status', 'submittedAt']) &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 150 &&
+        data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 30 &&
+        isOptionalString(data, 'email', 100) &&
+        data.district is string && data.district.size() >= 2 && data.district.size() <= 50 &&
+        data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 200 &&
+        data.message is string && data.message.size() >= 5 && data.message.size() <= 5000 &&
+        data.status in ['Unread', 'Read', 'Responded'] &&
+        data.submittedAt is string && data.submittedAt.size() >= 8 && data.submittedAt.size() <= 40;
+      }
+
+      allow create: if isValidId(messageId)
+        && isValidContactMessage(incoming())
+        && incoming().status == 'Unread';
+      allow get: if isValidId(messageId) && isAdmin();
+      allow list: if isAdmin();
+      allow update: if isAdmin() && isValidId(messageId) && isValidContactMessage(incoming());
+      allow delete: if isAdmin() && isValidId(messageId);
+    }
+
+    // 7. Urgent Appeal Petition Signatures (PII isolated to Admins) & Public Petition Stats
+    match /petitionSignatures/{signatureId} {
+      function isValidPetitionSignature(data) {
+        return data.keys().hasAll(['petitionId', 'signerName', 'signerEmail', 'signedAt']) &&
+        data.keys().hasOnly(['petitionId', 'signerName', 'signerEmail', 'district', 'signedAt']) &&
+        data.petitionId in ['pet-1', 'pet-2', 'pet-3', 'pet-4'] &&
+        data.signerName is string && data.signerName.size() >= 2 && data.signerName.size() <= 150 &&
+        data.signerEmail is string && data.signerEmail.size() >= 5 && data.signerEmail.size() <= 100 &&
+        isOptionalString(data, 'district', 50) &&
+        data.signedAt is string && data.signedAt.size() >= 8 && data.signedAt.size() <= 40;
+      }
+
+      allow create: if isValidId(signatureId)
+        && isValidPetitionSignature(incoming())
+        && existsAfter(/databases/$(database)/documents/petitionStats/$(incoming().petitionId));
+      allow get: if isValidId(signatureId) && isAdmin();
+      allow list: if isAdmin();
+      allow update, delete: if isValidId(signatureId) && isAdmin();
+    }
+
+    match /petitionStats/{petitionId} {
+      function isValidPetitionStat(data) {
+        return data.keys().hasAll(['petitionId', 'count', 'updatedAt']) &&
+        data.keys().hasOnly(['petitionId', 'count', 'updatedAt']) &&
+        data.petitionId in ['pet-1', 'pet-2', 'pet-3', 'pet-4'] &&
+        data.count is number && data.count >= 0 && data.count <= 10000000 &&
+        data.updatedAt is string && data.updatedAt.size() >= 8 && data.updatedAt.size() <= 40;
+      }
+
+      allow get: if isValidId(petitionId);
+      allow list: if resource.data.petitionId in ['pet-1', 'pet-2', 'pet-3', 'pet-4'];
+      allow create: if isValidId(petitionId)
+        && isValidPetitionStat(incoming())
+        && incoming().petitionId == petitionId
+        && (isAdmin() || incoming().count == 1);
+      allow update: if isValidId(petitionId)
+        && isValidPetitionStat(incoming())
+        && incoming().petitionId == existing().petitionId
+        && (
+          isAdmin() ||
+          (incoming().diff(existing()).affectedKeys().hasOnly(['count', 'updatedAt']) && incoming().count == existing().count + 1)
+        );
+      allow delete: if isValidId(petitionId) && isAdmin();
+    }
+
+    // 8. Newsletter Subscribers (PII isolated to Admins)
+    match /newsletterSubscribers/{subscriberId} {
+      function isValidSubscriber(data) {
+        return data.keys().hasAll(['email', 'subscribedAt']) &&
+        data.keys().hasOnly(['email', 'subscribedAt', 'source']) &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 100 &&
+        data.subscribedAt is string && data.subscribedAt.size() >= 8 && data.subscribedAt.size() <= 40 &&
+        isOptionalString(data, 'source', 50);
+      }
+
+      allow create: if isValidId(subscriberId) && isValidSubscriber(incoming());
+      allow get: if isValidId(subscriberId) && isAdmin();
+      allow list: if isAdmin();
+      allow update, delete: if isValidId(subscriberId) && isAdmin();
+    }
+
+    // 9. Admins collection for UID-based role checking
     match /admins/{adminId} {
       allow get: if isValidId(adminId) && isSignedIn() && request.auth.uid == adminId;
-      allow list: if false;
-      allow write: if false;
+      allow list, write: if false;
     }
   }
 }

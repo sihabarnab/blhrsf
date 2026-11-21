@@ -229,6 +229,7 @@ export interface MembershipApplication {
   district: string;
   experience?: string;
   motivation?: string;
+  avatarUrl?: string;
   status: 'pending' | 'approved' | 'rejected';
   submittedAt: string;
   approvedAt?: string;

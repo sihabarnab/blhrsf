@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Scale, 
   ShieldAlert, 
@@ -33,6 +33,11 @@ export const LegalAidPage: React.FC<LegalAidPageProps> = ({
   const [mode, setMode] = useState<'aid' | 'violation'>(initialMode);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successTrackingId, setSuccessTrackingId] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setMode(initialMode);
+  }, [initialMode]);
 
   // Form Fields
   const [fullName, setFullName] = useState('');
@@ -54,6 +59,7 @@ export const LegalAidPage: React.FC<LegalAidPageProps> = ({
     e.preventDefault();
     if (!isAgreed) return;
 
+    setSubmitError(null);
     setIsSubmitting(true);
     const trackingNumber = `BLHRSF-2026-${Math.floor(1000 + Math.random() * 9000)}`;
 
@@ -103,11 +109,11 @@ export const LegalAidPage: React.FC<LegalAidPageProps> = ({
           onCaseCreated(initialCase);
         }
       } else {
-        alert('আবেদন জমা দিতে সমস্যা হয়েছে। অনুগ্রহ করে ইন্টারনেট সংযোগ চেক করে পুনরায় চেষ্টা করুন।');
+        setSubmitError('আবেদন জমা দিতে সমস্যা হয়েছে। অনুগ্রহ করে ইন্টারনেট সংযোগ ও সকল তথ্য যাচাই করে পুনরায় চেষ্টা করুন।');
       }
     } catch (err) {
       console.error('Error submitting application:', err);
-      alert('ত্রুটি হয়েছে। অনুগ্রহ করে হটলাইনে যোগাযোগ করুন।');
+      setSubmitError('সার্ভারের সাথে সংযোগে ত্রুটি হয়েছে। অনুগ্রহ করে জরুরি হটলাইনে (+৮৮০ ১৬৭৬-৬৭৭৩৮৯) যোগাযোগ করুন।');
     } finally {
       setIsSubmitting(false);
     }
@@ -432,6 +438,13 @@ export const LegalAidPage: React.FC<LegalAidPageProps> = ({
                     আমি এই মর্মে অঙ্গীকার করছি যে উপরে বর্ণিত সকল তথ্য সম্পূর্ণ সত্য ও সঠিক। ফাউন্ডেশন প্রদত্ত আইনি সহায়তা কেবলমাত্র অসহায় ও নির্যাতিতদের জন্য প্রযোজ্য বিধায় আমি কোনো অসত্য তথ্য প্রদান করিনি।
                   </span>
                 </label>
+
+                {submitError && (
+                  <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
+                    <span>{submitError}</span>
+                  </div>
+                )}
 
                 <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
                   <div className="flex items-center gap-2 text-xs text-neutral-500">

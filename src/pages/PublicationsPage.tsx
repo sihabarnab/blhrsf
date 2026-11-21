@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Language, Publication } from '../types';
 import { samplePublications } from '../data/publications';
+import { generateDocumentPdf } from '../utils/pdfHelpers';
 
 interface PublicationsPageProps {
   language: Language;
@@ -37,8 +38,41 @@ export const PublicationsPage: React.FC<PublicationsPageProps> = ({
     );
   });
 
-  const handleDownload = (pub: Publication) => {
+  const handleDownload = async (pub: Publication) => {
     setDownloadSuccess(pub.id);
+    try {
+      await generateDocumentPdf({
+        fileName: `BLHRSF-${pub.id}-${pub.year}.pdf`,
+        headerSubtitle: 'BLHRSF Research & Policy Publications Archive',
+        title: pub.title[language],
+        metaRows: [
+          [language === 'bn' ? 'উপ-শিরোনাম:' : 'Subtitle:', pub.subtitle[language]],
+          [language === 'bn' ? 'প্রকাশের বছর:' : 'Publication Year:', String(pub.year)],
+          [language === 'bn' ? 'মূল নথির পরিসর:' : 'Full Archive Scope:', `${pub.pages} Pages • ${pub.fileSize}`],
+        ],
+        sections: [
+          {
+            heading: language === 'bn' ? 'গবেষণা ও নীতিগত সারসংক্ষেপ' : 'Research Abstract & Policy Scope',
+            lines: [
+              pub.description[language],
+              language === 'bn'
+                ? 'এই নথিটি বাংলাদেশ লিগ্যাল এইড অ্যান্ড হিউম্যান রাইটস সার্ভিসেস ফাউন্ডেশন (BLHRSF)-এর গবেষণা ও পলিসি সেলের অফিসিয়াল প্রকাশনা আর্কাইভ থেকে সংকলিত।'
+                : 'Compiled from the official Research & Policy Archive of Bangladesh Legal Aid & Human Rights Services Foundation (BLHRSF).',
+            ],
+          },
+          {
+            heading: language === 'bn' ? 'প্রকাশনা সংগ্রহ ও অনুসন্ধান তথ্য' : 'Archive Inquiries',
+            lines: [
+              language === 'bn'
+                ? 'পূর্ণাঙ্গ মুদ্রিত সংস্করণ বা প্রাতিষ্ঠানিক গবেষণার কপির জন্য যোগাযোগ করুন: info@blhrsf.bd | +৮৮০ ১৬৭৬-৬৭৭৩৮৯'
+                : 'For full print editions or institutional research requests, contact info@blhrsf.bd or +880 1676-677389.',
+            ],
+          },
+        ],
+      });
+    } catch (err) {
+      console.warn('Publication PDF export error:', err);
+    }
     setTimeout(() => setDownloadSuccess(null), 3000);
   };
 

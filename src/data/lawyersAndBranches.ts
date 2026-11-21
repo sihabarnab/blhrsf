@@ -10,8 +10,8 @@ export const sampleBranches: BranchOffice[] = [
       en: 'Dhaka Central & Divisional Head Office'
     },
     address: {
-      bn: '১৪ কোর্ট হাউজ স্ট্রীট, ৩য় তলা, রুম নাম্বার: ৩০৪, কোতোয়ালি, জজ কোর্ট, ঢাকা',
-      en: '14 Court House Street (3rd Floor), Room No: 304, Kotwali, Judge Court, Dhaka'
+      bn: 'প্রধান কার্যালয়: ১৪ কোর্ট হাউজ স্ট্রীট, জাওয়াহের কমপ্লেক্স, ৩য় তলা, রুম নাম্বার: ৩০৪, কোতোয়ালি, জজ কোর্ট, ঢাকা।',
+      en: 'Head Office: 14 Court House Street, Jawaher Complex, 3rd Floor, Room No: 304, Kotwali, Judge Court, Dhaka.'
     },
     coordinator: {
       name: 'Advocate Mahfuzur Rahman',

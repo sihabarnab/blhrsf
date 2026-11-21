@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { 
   UserPlus, 
   CheckCircle2, 
@@ -6,14 +6,15 @@ import {
   Home, 
   ChevronRight, 
   Lock, 
-  Briefcase, 
-  Award,
-  Building,
-  ShieldCheck,
-  PhoneCall
+  Camera,
+  Upload,
+  AlertCircle,
+  Loader2,
+  X
 } from 'lucide-react';
 import { Language, MembershipType, BangladeshDivision } from '../types';
 import { submitMembershipApplicationToFirebase } from '../lib/firebase';
+import { compressProfileImageTo100KB, formatFileSize } from '../utils/imageCompression';
 
 interface MembershipPageProps {
   language: Language;
@@ -27,6 +28,7 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
   const [membershipType, setMembershipType] = useState<MembershipType>('panel_lawyer');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [applicationSuccessId, setApplicationSuccessId] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   // Form Fields
   const [fullNameBn, setFullNameBn] = useState('');
@@ -41,9 +43,69 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
   const [motivation, setMotivation] = useState('');
   const [isAgreed, setIsAgreed] = useState(false);
 
+  // Required Profile Photo State (Compressed <= 100 KB)
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const photoSectionRef = useRef<HTMLDivElement | null>(null);
+  const [profilePhotoUrl, setProfilePhotoUrl] = useState<string>('');
+  const [photoStats, setPhotoStats] = useState<{
+    originalSize: string;
+    compressedSize: string;
+    storedSize: string;
+    dimensions: string;
+  } | null>(null);
+  const [isCompressingPhoto, setIsCompressingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+
+  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setPhotoError(null);
+    setSubmitError(null);
+    setIsCompressingPhoto(true);
+
+    try {
+      const result = await compressProfileImageTo100KB(file);
+      setProfilePhotoUrl(result.dataUrl);
+      setPhotoStats({
+        originalSize: formatFileSize(result.originalBytes),
+        compressedSize: formatFileSize(result.compressedBytes),
+        storedSize: formatFileSize(result.dataUrlBytes),
+        dimensions: `${result.width}×${result.height}px`
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'ছবি কম্প্রেস করতে সমস্যা হয়েছে।';
+      setPhotoError(msg);
+      setProfilePhotoUrl('');
+      setPhotoStats(null);
+    } finally {
+      setIsCompressingPhoto(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  };
+
+  const handleRemovePhoto = () => {
+    setProfilePhotoUrl('');
+    setPhotoStats(null);
+    setPhotoError(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isAgreed) return;
+    setSubmitError(null);
+
+    if (!profilePhotoUrl) {
+      setPhotoError('সদস্যপদ আবেদনের জন্য আপনার প্রোফাইল ছবি আপলোড করা বাধ্যতামূলক।');
+      photoSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    if (!isAgreed || isCompressingPhoto) return;
 
     setIsSubmitting(true);
     try {
@@ -51,24 +113,25 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
         fullNameBn,
         fullNameEn: fullNameEn || fullNameBn,
         phone,
-        email: email || undefined,
+        ...(email.trim() ? { email: email.trim() } : {}),
         nid,
         profession,
         membershipType,
         division,
         district,
         experience,
-        motivation
+        motivation,
+        avatarUrl: profilePhotoUrl
       });
 
       if (res.success) {
         setApplicationSuccessId(res.applicationId);
       } else {
-        alert('আবেদন জমা দিতে সমস্যা হয়েছে। অনুগ্রহ করে পুনরায় চেষ্টা করুন।');
+        setSubmitError('আবেদন জমা দিতে সমস্যা হয়েছে। অনুগ্রহ করে পুনরায় চেষ্টা করুন।');
       }
     } catch (err) {
       console.error('Error submitting membership application:', err);
-      alert('ত্রুটি হয়েছে। অনুগ্রহ করে হটলাইনে যোগাযোগ করুন।');
+      setSubmitError('ত্রুটি হয়েছে। অনুগ্রহ করে হটলাইনে যোগাযোগ করুন।');
     } finally {
       setIsSubmitting(false);
     }
@@ -84,6 +147,10 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
     setExperience('');
     setMotivation('');
     setIsAgreed(false);
+    setProfilePhotoUrl('');
+    setPhotoStats(null);
+    setPhotoError(null);
+    setSubmitError(null);
   };
 
   return (
@@ -205,6 +272,97 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
               <h3 className="text-sm font-bold text-neutral-900 border-b pb-2">
                 ব্যক্তিগত ও পেশাগত তথ্যাবলী
               </h3>
+
+              {/* Required Profile Photo Uploader (Auto-compressed <= 100 KB) */}
+              <div
+                ref={photoSectionRef}
+                className={`rounded-xl border-2 border-dashed p-4 transition-colors ${
+                  photoError
+                    ? 'border-red-400 bg-red-50/50'
+                    : profilePhotoUrl
+                    ? 'border-emerald-300 bg-emerald-50/30'
+                    : 'border-neutral-300 bg-neutral-50/70'
+                }`}
+              >
+                <div className="flex flex-col sm:flex-row items-center gap-4">
+                  {/* Photo Preview Circle/Box */}
+                  <div className="relative w-24 h-24 rounded-xl bg-white border border-neutral-200 shadow-xs flex items-center justify-center overflow-hidden flex-shrink-0">
+                    {isCompressingPhoto ? (
+                      <div className="flex flex-col items-center gap-1 text-neutral-500">
+                        <Loader2 className="w-6 h-6 animate-spin text-[#c8102e]" />
+                        <span className="text-[10px] font-medium">কম্প্রেস হচ্ছে...</span>
+                      </div>
+                    ) : profilePhotoUrl ? (
+                      <>
+                        <img
+                          src={profilePhotoUrl}
+                          alt="আবেদনকারীর প্রোফাইল ছবি"
+                          className="w-full h-full object-cover"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleRemovePhoto}
+                          title="ছবি সরান"
+                          className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/70 hover:bg-red-600 text-white flex items-center justify-center transition-colors cursor-pointer"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </>
+                    ) : (
+                      <div className="flex flex-col items-center gap-1 text-neutral-400 text-center px-2">
+                        <Camera className="w-7 h-7" />
+                        <span className="text-[10px] font-medium leading-tight">পাসপোর্ট / প্রোফাইল ছবি</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Upload Controls & Compression Info */}
+                  <div className="flex-1 text-center sm:text-left space-y-2">
+                    <div>
+                      <label className="text-xs font-bold text-neutral-800 block">
+                        আবেদনকারীর প্রোফাইল ছবি (বাধ্যতামূলক) <span className="text-[#c8102e]">*</span>
+                      </label>
+                      <p className="text-[11px] text-neutral-500 mt-0.5 leading-relaxed">
+                        ডিজিটাল আইডি কার্ডের জন্য স্পষ্ট মুখমণ্ডলের ছবি দিন।
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
+                      <input
+                        ref={fileInputRef}
+                        id="membership-profile-photo"
+                        type="file"
+                        accept="image/*"
+                        onChange={handlePhotoChange}
+                        className="sr-only"
+                      />
+                      <label
+                        htmlFor="membership-profile-photo"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold cursor-pointer transition-colors shadow-xs"
+                      >
+                        <Upload className="w-3.5 h-3.5 text-amber-400" />
+                        <span>{profilePhotoUrl ? 'অন্য ছবি পরিবর্তন করুন' : 'প্রোফাইল ছবি আপলোড করুন'}</span>
+                      </label>
+
+                      {photoStats && (
+                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-100/80 text-emerald-800 border border-emerald-200 text-[11px] font-medium">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
+                          <span>
+                            {photoStats.originalSize} → <strong>{photoStats.compressedSize}</strong> ({photoStats.dimensions}) • ডাটাবেস: {photoStats.storedSize}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    {photoError && (
+                      <div className="inline-flex items-center gap-1.5 text-xs text-red-700 font-medium">
+                        <AlertCircle className="w-3.5 h-3.5 text-red-600 flex-shrink-0" />
+                        <span>{photoError}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                 <div>
@@ -347,6 +505,13 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
                 </span>
               </label>
 
+              {submitError && (
+                <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0" />
+                  <span>{submitError}</span>
+                </div>
+              )}
+
               <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div className="flex items-center gap-2 text-xs text-neutral-500">
                   <Lock className="w-4 h-4 text-emerald-600" />
@@ -355,7 +520,7 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
 
                 <button
                   type="submit"
-                  disabled={isSubmitting || !isAgreed}
+                  disabled={isSubmitting || isCompressingPhoto || !isAgreed}
                   className="w-full sm:w-auto bg-[#c8102e] hover:bg-[#a50d24] text-white px-8 py-3 rounded-lg text-xs font-bold shadow transition-all cursor-pointer disabled:opacity-50"
                 >
                   {isSubmitting ? 'আবেদন জমা হচ্ছে...' : 'সদস্যপদ আবেদন দাখিল করুন'}

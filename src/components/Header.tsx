@@ -279,7 +279,7 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="hidden sm:flex items-center gap-2">
             <button
               id="header-legal-aid-btn"
-              onClick={() => onNavigate ? onNavigate('/legal-aid') : onOpenLegalAid()}
+              onClick={onOpenLegalAid}
               className="flex items-center gap-1.5 bg-neutral-900 hover:bg-black text-white px-2.5 sm:px-3 py-1.5 rounded text-xs font-bold transition-colors border border-neutral-800 shadow-sm cursor-pointer whitespace-nowrap"
             >
               <Gavel className="w-3.5 h-3.5 text-amber-400" />
@@ -288,7 +288,7 @@ export const Header: React.FC<HeaderProps> = ({
 
             <button
               id="header-report-violation-btn"
-              onClick={() => onNavigate ? onNavigate('/legal-aid') : onOpenViolationReport()}
+              onClick={onOpenViolationReport}
               className="flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-neutral-950 px-2.5 sm:px-3 py-1.5 rounded text-xs font-bold transition-colors shadow-sm cursor-pointer whitespace-nowrap"
             >
               <ShieldAlert className="w-3.5 h-3.5 text-neutral-950" />
@@ -332,8 +332,7 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="grid grid-cols-2 gap-2 pb-3 border-b border-neutral-200">
             <button
               onClick={() => {
-                if (onNavigate) onNavigate('/legal-aid');
-                else onOpenLegalAid();
+                onOpenLegalAid();
                 setMobileMenuOpen(false);
               }}
               className="w-full bg-neutral-900 text-white py-2.5 px-3 rounded text-xs font-bold flex items-center justify-center gap-1.5"
@@ -344,8 +343,7 @@ export const Header: React.FC<HeaderProps> = ({
 
             <button
               onClick={() => {
-                if (onNavigate) onNavigate('/legal-aid');
-                else onOpenViolationReport();
+                onOpenViolationReport();
                 setMobileMenuOpen(false);
               }}
               className="w-full bg-[#c8102e] text-white py-2.5 px-3 rounded text-xs font-bold flex items-center justify-center gap-1.5"

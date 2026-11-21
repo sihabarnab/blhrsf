@@ -51,11 +51,13 @@ export const LegalAidModal: React.FC<LegalAidModalProps> = ({
   const [isConfidential, setIsConfidential] = useState(true);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [stepError, setStepError] = useState<string | null>(null);
   const [generatedTrackingId, setGeneratedTrackingId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   const handleResetAndClose = () => {
     setStep(1);
+    setStepError(null);
     setGeneratedTrackingId(null);
     onClose();
   };
@@ -347,7 +349,10 @@ export const LegalAidModal: React.FC<LegalAidModalProps> = ({
                         required
                         placeholder={language === 'bn' ? 'ভুক্তভোগীর নাম' : 'Victim Name'}
                         value={victimName}
-                        onChange={(e) => setVictimName(e.target.value)}
+                        onChange={(e) => {
+                          setVictimName(e.target.value);
+                          if (stepError) setStepError(null);
+                        }}
                         className="w-full text-xs p-2.5 border border-neutral-300 rounded-lg focus:outline-none focus:border-[#c8102e]"
                       />
                     </div>
@@ -376,7 +381,10 @@ export const LegalAidModal: React.FC<LegalAidModalProps> = ({
                         required
                         placeholder="+880 17XX-XXXXXX"
                         value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
+                        onChange={(e) => {
+                          setPhone(e.target.value);
+                          if (stepError) setStepError(null);
+                        }}
                         className="w-full text-xs p-2.5 border border-neutral-300 rounded-lg focus:outline-none focus:border-[#c8102e]"
                       />
                     </div>
@@ -395,10 +403,20 @@ export const LegalAidModal: React.FC<LegalAidModalProps> = ({
                     </div>
                   </div>
 
+                  {stepError && (
+                    <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-xs text-red-700 font-semibold flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 flex-shrink-0 text-[#c8102e]" />
+                      <span>{stepError}</span>
+                    </div>
+                  )}
+
                   <div className="pt-3 flex items-center justify-between">
                     <button
                       type="button"
-                      onClick={() => setStep(1)}
+                      onClick={() => {
+                        setStepError(null);
+                        setStep(1);
+                      }}
                       className="bg-neutral-100 hover:bg-neutral-200 text-neutral-700 px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
                       <ArrowLeft className="w-4 h-4" />
@@ -408,10 +426,15 @@ export const LegalAidModal: React.FC<LegalAidModalProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        if (!victimName || !phone) {
-                          alert(language === 'bn' ? 'অনুগ্রহ করে ভুক্তভোগীর নাম ও মোবাইল নম্বর পূরণ করুন' : 'Please provide victim name and phone number');
+                        if (!victimName.trim() || !phone.trim()) {
+                          setStepError(
+                            language === 'bn'
+                              ? 'অনুগ্রহ করে ভুক্তভোগীর নাম ও মোবাইল নম্বর পূরণ করুন।'
+                              : 'Please provide victim name and phone number.'
+                          );
                           return;
                         }
+                        setStepError(null);
                         setStep(3);
                       }}
                       className="bg-neutral-900 hover:bg-black text-white px-5 py-2.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"

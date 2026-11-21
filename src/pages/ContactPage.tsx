@@ -17,12 +17,12 @@ import {
   ChevronRight,
   ExternalLink,
   MessageCircle,
-  Sparkles
+  Sparkles,
+  AlertCircle
 } from 'lucide-react';
 import { Language } from '../types';
 import { translations } from '../data/translations';
-import { db } from '../lib/firebase';
-import { collection, doc, setDoc } from 'firebase/firestore';
+import { submitContactMessageToFirebase } from '../lib/firebase';
 import { OfficialLogo } from '../components/OfficialLogo';
 
 interface ContactPageProps {
@@ -43,13 +43,16 @@ export const ContactPage: React.FC<ContactPageProps> = ({
   const [subject, setSubject] = useState('আইনি সহায়তা প্রয়োজন');
   const [message, setMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
   const [refId, setRefId] = useState('');
 
   const divisionalOffices = [
     {
-      division: language === 'bn' ? 'ঢাকা কেন্দ্রীয় সমন্বয় উইং' : 'Dhaka Central Liaison',
-      location: language === 'bn' ? 'নয়া পল্টন ও সুপ্রিম কোর্ট এলাকা, ঢাকা-১০০০' : 'Naya Paltan & Supreme Court Area, Dhaka',
+      division: language === 'bn' ? 'ঢাকা কেন্দ্রীয় কার্যালয়' : 'Dhaka Central Head Office',
+      location: language === 'bn'
+        ? 'প্রধান কার্যালয়: ১৪ কোর্ট হাউজ স্ট্রীট, জাওয়াহের কমপ্লেক্স, ৩য় তলা, রুম নাম্বার: ৩০৪, কোতোয়ালি, জজ কোর্ট, ঢাকা।'
+        : 'Head Office: 14 Court House Street, Jawaher Complex, 3rd Floor, Room No: 304, Kotwali, Judge Court, Dhaka.',
       phone: '+৮৮০ ১৬৭৬-৬৭৭৩৮৯',
       email: 'dhaka@blhrsf.bd',
       lead: language === 'bn' ? 'কেন্দ্রীয় আইনি সেল' : 'Central Legal Cell'
@@ -107,28 +110,31 @@ export const ContactPage: React.FC<ContactPageProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!fullName || !phone || !message) return;
+    if (!fullName.trim() || !phone.trim() || !message.trim() || isSubmitting) return;
 
     setIsSubmitting(true);
-    const msgRef = `BLHRSF-MSG-${Date.now().toString().slice(-6)}`;
+    setSubmitError(null);
 
-    try {
-      const docRef = doc(db, 'contactMessages', msgRef);
-      await setDoc(docRef, {
-        fullName: fullName.trim(),
-        phone: phone.trim(),
-        email: email.trim() || 'N/A',
-        district,
-        subject,
-        message: message.trim(),
-        status: 'Unread',
-        submittedAt: new Date().toISOString()
-      });
-    } catch (err) {
-      console.warn('Firestore write warning:', err);
+    const res = await submitContactMessageToFirebase({
+      fullName: fullName.trim(),
+      phone: phone.trim(),
+      email: email.trim(),
+      district,
+      subject,
+      message: message.trim(),
+    });
+
+    if (!res.success) {
+      setIsSubmitting(false);
+      setSubmitError(
+        language === 'bn'
+          ? 'দুঃখিত, বার্তাটি সার্ভারে সংরক্ষণ করা যায়নি। অনুগ্রহ করে হটলাইনে কল করুন অথবা পুনরায় চেষ্টা করুন।'
+          : 'Could not save your inquiry right now. Please retry or call our 24/7 hotline.'
+      );
+      return;
     }
 
-    setRefId(msgRef);
+    setRefId(res.messageId);
     setIsSuccess(true);
     setIsSubmitting(false);
   };
@@ -201,14 +207,16 @@ export const ContactPage: React.FC<ContactPageProps> = ({
               <Building2 className="w-5 h-5" />
             </div>
             <h3 className="font-bold text-sm text-neutral-900">
-              {language === 'bn' ? 'কেন্দ্রীয় প্রধান কার্যালয়' : 'Central Secretariat'}
+              {language === 'bn' ? 'প্রধান কার্যালয়' : 'Head Office'}
             </h3>
             <p className="text-xs text-neutral-600 leading-relaxed">
-              রূপায়ণ তাজ রিক সেন্টার (লেভেল-৮), নয়া পল্টন / পুরানা পল্টন, ঢাকা-১০০০, বাংলাদেশ।
+              {language === 'bn'
+                ? 'প্রধান কার্যালয়: ১৪ কোর্ট হাউজ স্ট্রীট, জাওয়াহের কমপ্লেক্স, ৩য় তলা, রুম নাম্বার: ৩০৪, কোতোয়ালি, জজ কোর্ট, ঢাকা।'
+                : 'Head Office: 14 Court House Street, Jawaher Complex, 3rd Floor, Room No: 304, Kotwali, Judge Court, Dhaka.'}
             </p>
             <div className="pt-2 text-[11px] text-neutral-500 flex items-center gap-1">
               <Clock className="w-3.5 h-3.5 text-neutral-400" />
-              <span>রবি - বৃহস্পতি: সকাল ৯টা - সন্ধ্যা ৬টা</span>
+              <span>{language === 'bn' ? 'রবি - বৃহস্পতি: সকাল ৯টা - সন্ধ্যা ৬টা' : 'Sun - Thu: 9:00 AM - 6:00 PM'}</span>
             </div>
           </div>
 
@@ -422,6 +430,13 @@ export const ContactPage: React.FC<ContactPageProps> = ({
                   />
                 </div>
 
+                {submitError && (
+                  <div className="bg-red-50 border border-red-200 rounded-xl p-3 text-xs text-red-700 font-semibold flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-[#c8102e] flex-shrink-0" />
+                    <span>{submitError}</span>
+                  </div>
+                )}
+
                 <button
                   type="submit"
                   disabled={isSubmitting}
@@ -442,26 +457,43 @@ export const ContactPage: React.FC<ContactPageProps> = ({
                 <div className="flex items-center gap-2">
                   <MapPin className="w-4 h-4 text-[#c8102e]" />
                   <h3 className="font-bold text-sm text-neutral-900">
-                    {language === 'bn' ? 'কেন্দ্রীয় কার্যালয় অবস্থান' : 'Secretariat Location'}
+                    {language === 'bn' ? 'প্রধান কার্যালয়ের অবস্থান' : 'Head Office Location'}
                   </h3>
                 </div>
                 <span className="text-[10px] font-mono text-neutral-500 bg-neutral-100 px-2 py-0.5 rounded">
-                  ঢাকা-১০০০
+                  কোতোয়ালি, ঢাকা-১১০০
                 </span>
+              </div>
+
+              {/* Exact Head Office Address Banner + Google Maps Link */}
+              <div className="flex items-start justify-between gap-2 bg-red-50/70 border border-red-100 p-3 rounded-xl">
+                <p className="text-xs text-neutral-800 font-medium leading-relaxed">
+                  {language === 'bn'
+                    ? 'প্রধান কার্যালয়: ১৪ কোর্ট হাউজ স্ট্রীট, জাওয়াহের কমপ্লেক্স, ৩য় তলা, রুম নাম্বার: ৩০৪, কোতোয়ালি, জজ কোর্ট, ঢাকা।'
+                    : 'Head Office: 14 Court House Street, Jawaher Complex, 3rd Floor, Room No: 304, Kotwali, Judge Court, Dhaka.'}
+                </p>
+                <a
+                  href="https://www.google.com/maps/search/?api=1&query=14+Court+House+Street,+Jawaher+Complex,+Kotwali,+Judge+Court,+Dhaka"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#c8102e] hover:underline whitespace-nowrap flex-shrink-0 pt-0.5"
+                >
+                  <span>{language === 'bn' ? 'ম্যাপে দেখুন' : 'Open Map'}</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
               </div>
 
               {/* Responsive Embedded Map */}
               <div className="w-full h-64 sm:h-72 rounded-xl overflow-hidden border border-neutral-200 relative bg-neutral-100 shadow-inner">
                 <iframe
-                  title="BLHRSF Head Office Map"
-                  src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3652.3789311226167!2d90.41028787598835!3d23.733860089408283!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3755b85a3c20c025%3A0xb35a09fc18a66f81!2sPaltan%20Intersection%2C%20Dhaka!5e0!3m2!1sen!2sbd!4v1700000000000!5m2!1sen!2sbd"
+                  title="BLHRSF Head Office Map - 14 Court House Street, Jawaher Complex, Judge Court, Dhaka"
+                  src="https://www.google.com/maps?q=14+Court+House+Street,+Jawaher+Complex,+Kotwali,+Judge+Court,+Dhaka&hl=bn&z=17&output=embed"
                   width="100%"
                   height="100%"
-                  style={{ border: 0 }}
-                  allowFullScreen={false}
+                  allowFullScreen
                   loading="lazy"
                   referrerPolicy="no-referrer-when-downgrade"
-                  className="w-full h-full"
+                  className="w-full h-full border-0"
                 />
               </div>
 
@@ -469,16 +501,16 @@ export const ContactPage: React.FC<ContactPageProps> = ({
               <div className="bg-neutral-50 p-3.5 rounded-xl border border-neutral-200 text-xs space-y-1.5 text-neutral-700">
                 <div className="font-bold text-neutral-900 flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                  <span>কীভাবে আসবেন (যাতায়াত নির্দেশনা):</span>
+                  <span>{language === 'bn' ? 'কীভাবে আসবেন (যাতায়াত নির্দেশনা):' : 'Directions & Landmarks:'}</span>
                 </div>
                 <p className="text-[11px] leading-relaxed">
-                  • <strong>পল্টন মোড় ও প্রেস ক্লাব:</strong> পল্টন ইন্টারসেকশন থেকে মাত্র ২ মিনিটের হাঁটার দূরত্ব।
+                  • <strong>জজ কোর্ট ও ঢাকা বার অ্যাসোসিয়েশন:</strong> জজ কোর্ট প্রাঙ্গণ ও ঢাকা বার ভবন সংলগ্ন ১৪ কোর্ট হাউজ স্ট্রীটের জাওয়াহের কমপ্লেক্স (৩য় তলা, রুম নং: ৩০৪)।
                 </p>
                 <p className="text-[11px] leading-relaxed">
-                  • <strong>মেট্রোরেল:</strong> বাংলাদেশ সচিবালয় মেট্রোরেল স্টেশন থেকে নেমে রিকশায় ৫ মিনিট।
+                  • <strong>রায়সাহেব বাজার ও কোতোয়ালি মোড়:</strong> রায়সাহেব বাজার মোড় অথবা ভিক্টোরিয়া পার্ক এলাকা থেকে ২-৩ মিনিটের হাঁটার দূরত্ব।
                 </p>
                 <p className="text-[11px] leading-relaxed">
-                  • <strong>বাংলাদেশ সুপ্রিম কোর্ট:</strong> হাইকোর্ট ও বার কাউন্সিল এলাকা থেকে সন্নিকটেই অবস্থিত।
+                  • <strong>গুলিস্তান / মতিঝিল ও সচিবালয় মেট্রো:</strong> গুলিস্তান বা বাংলাদেশ সচিবালয় মেট্রো স্টেশন থেকে জনসন রোড হয়ে সরাসরি জজ কোর্ট এলাকা।
                 </p>
               </div>
             </div>

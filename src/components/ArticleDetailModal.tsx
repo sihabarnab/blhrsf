@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Article, Language } from '../types';
 import { translations } from '../data/translations';
+import { generateDocumentPdf, triggerPrintWithPdfFallback } from '../utils/pdfHelpers';
 
 interface ArticleDetailModalProps {
   article: Article | null;
@@ -62,16 +63,62 @@ export const ArticleDetailModal: React.FC<ArticleDetailModalProps> = ({
     }
   };
 
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = async () => {
+    if (downloadingPdf) return;
     setDownloadingPdf(true);
-    setTimeout(() => {
-      setDownloadingPdf(false);
-      try {
-        window.print();
-      } catch (err) {
-        console.warn('window.print failed:', err);
-      }
-    }, 400);
+    try {
+      const exportFn = () =>
+        generateDocumentPdf({
+          fileName: `BLHRSF-Report-${article.id}.pdf`,
+          headerSubtitle: `${t.categories[article.category]} • ${t.topics[article.topic]}`,
+          title: article.title[language],
+          metaRows: [
+            [language === 'bn' ? 'প্রতিবেদক / লেখক:' : 'Author:', `${article.author.name} (${article.author.title[language]})`],
+            [language === 'bn' ? 'অবস্থান / বিভাগ:' : 'Location:', `${article.district ? `${article.district}, ` : ''}${t.divisions[article.division]}`],
+            [language === 'bn' ? 'প্রকাশের তারিখ:' : 'Published:', `${article.date} (${article.readTime})`],
+            [language === 'bn' ? 'রেফারেন্স নং:' : 'Reference:', `BLHRSF-REF-${article.id.toUpperCase()}`],
+          ],
+          sections: [
+            {
+              heading: language === 'bn' ? 'সারসংক্ষেপ' : 'Executive Summary',
+              lines: [article.summary[language]],
+            },
+            ...(article.keyFindings
+              ? [
+                  {
+                    heading: t.hero.keyFindings,
+                    lines: article.keyFindings[language].map((item, idx) => `${idx + 1}. ${item}`),
+                  },
+                ]
+              : []),
+            {
+              heading: language === 'bn' ? 'বিস্তারিত প্রতিবেদন' : 'Full Investigation Dispatch',
+              lines: article.content[language],
+            },
+            ...(article.recommendations
+              ? [
+                  {
+                    heading: t.hero.recommendations,
+                    lines: article.recommendations[language].map((rec, idx) => `[${idx + 1}] ${rec}`),
+                  },
+                ]
+              : []),
+            ...(article.legalReferences && article.legalReferences.length > 0
+              ? [
+                  {
+                    heading: language === 'bn' ? 'সংশ্লিষ্ট আইন ও সাংবিধানিক রেফারেন্স' : 'Legal Citations',
+                    lines: [article.legalReferences.join(' • ')],
+                  },
+                ]
+              : []),
+          ],
+        });
+      triggerPrintWithPdfFallback(exportFn);
+    } catch (err) {
+      console.warn('Article PDF export warning:', err);
+    } finally {
+      setTimeout(() => setDownloadingPdf(false), 500);
+    }
   };
 
   return (

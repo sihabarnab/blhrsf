@@ -161,8 +161,12 @@ export const AboutPage: React.FC<AboutPageProps> = ({
               যেকোনো জরুরি মানবাধিকার লঙ্ঘন বা আইনি সহায়তার প্রয়োজনে আমাদের কেন্দ্রীয় সচিবালয় অথবা হটলাইনে ২৪/৭ যোগাযোগ করুন।
             </p>
             <div className="pt-2 flex flex-wrap gap-4 text-xs font-mono text-neutral-300">
-              <span className="flex items-center gap-1.5"><PhoneCall className="w-3.5 h-3.5 text-emerald-400" /> +880 1711-000000</span>
-              <span className="flex items-center gap-1.5"><Mail className="w-3.5 h-3.5 text-emerald-400" /> contact@blhrsf.bd</span>
+              <a href="tel:+8801676677389" className="flex items-center gap-1.5 hover:text-white transition-colors">
+                <PhoneCall className="w-3.5 h-3.5 text-emerald-400" /> +৮৮০ ১৬৭৬-৬৭৭৩৮৯
+              </a>
+              <a href="mailto:info@blhrsf.bd" className="flex items-center gap-1.5 hover:text-white transition-colors">
+                <Mail className="w-3.5 h-3.5 text-emerald-400" /> info@blhrsf.bd
+              </a>
             </div>
           </div>
 

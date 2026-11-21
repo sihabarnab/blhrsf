@@ -75,29 +75,29 @@ export const ExecutiveCommitteeSection: React.FC<ExecutiveCommitteeSectionProps>
 
       return matchesCategory && matchesSearch;
     });
-  }, [searchQuery, selectedCategory]);
+  }, [effectiveMembers, searchQuery, selectedCategory]);
 
   const categoriesList: { id: CommitteeCategory | 'all'; label: string; count: number }[] = [
-    { id: 'all', label: c.allMembers, count: centralCommitteeMembers.length },
+    { id: 'all', label: c.allMembers, count: effectiveMembers.length },
     { 
       id: 'top_leadership', 
       label: language === 'bn' ? 'শীর্ষ নেতৃত্ব' : 'Top Leadership', 
-      count: centralCommitteeMembers.filter(m => m.category === 'top_leadership').length 
+      count: effectiveMembers.filter(m => m.category === 'top_leadership').length 
     },
     { 
       id: 'secretariat', 
       label: language === 'bn' ? 'মহাসচিব ও যুগ্ম মহাসচিব' : 'Secretariat', 
-      count: centralCommitteeMembers.filter(m => m.category === 'secretariat').length 
+      count: effectiveMembers.filter(m => m.category === 'secretariat').length 
     },
     { 
       id: 'secretaries', 
       label: language === 'bn' ? 'সম্পাদকবৃন্দ' : 'Secretaries', 
-      count: centralCommitteeMembers.filter(m => m.category === 'secretaries').length 
+      count: effectiveMembers.filter(m => m.category === 'secretaries').length 
     },
     { 
       id: 'executive_members', 
       label: language === 'bn' ? 'নির্বাহী সদস্য' : 'Executive Members', 
-      count: centralCommitteeMembers.filter(m => m.category === 'executive_members').length 
+      count: effectiveMembers.filter(m => m.category === 'executive_members').length 
     },
   ];
 
@@ -435,7 +435,9 @@ export const ExecutiveCommitteeSection: React.FC<ExecutiveCommitteeSectionProps>
                 </h4>
               </div>
               <span className="text-[11px] text-neutral-400">
-                {language === 'bn' ? 'মোট কার্যনির্বাহী সদস্য সংখ্যা: ২৭ জন' : 'Total 27 Council Members'}
+                {language === 'bn'
+                  ? `মোট কার্যনির্বাহী সদস্য সংখ্যা: ${effectiveMembers.length.toString().replace(/\d/g, d => ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'][parseInt(d, 10)])} জন`
+                  : `Total ${effectiveMembers.length} Council Members`}
               </span>
             </div>
 
@@ -565,7 +567,7 @@ export const ExecutiveCommitteeSection: React.FC<ExecutiveCommitteeSectionProps>
                   {language === 'bn' ? 'সর্বোচ্চ নেতৃত্ব (Chairman)' : 'Supreme Executive Head'}
                 </span>
                 
-                {centralCommitteeMembers.filter(m => m.rank === 1).map(chairman => (
+                {effectiveMembers.filter(m => m.rank === 1).map(chairman => (
                   <div key={chairman.id} className="mt-2 space-y-2">
                     <div className="w-20 h-20 mx-auto rounded-2xl bg-amber-500 text-neutral-950 flex items-center justify-center font-black text-xl shadow-lg border-2 border-white overflow-hidden relative">
                       <span className="text-neutral-950 select-none">{getAvatarInitials(chairman)}</span>
@@ -594,7 +596,7 @@ export const ExecutiveCommitteeSection: React.FC<ExecutiveCommitteeSectionProps>
 
             {/* Level 2: Vice Chairmen & Secretary General */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {centralCommitteeMembers.filter(m => m.rank === 2 || m.rank === 3 || m.rank === 4).map(leader => (
+              {effectiveMembers.filter(m => m.rank === 2 || m.rank === 3 || m.rank === 4).map(leader => (
                 <div 
                   key={leader.id}
                   onClick={() => setSelectedMember(leader)}
@@ -640,7 +642,7 @@ export const ExecutiveCommitteeSection: React.FC<ExecutiveCommitteeSectionProps>
                 </h4>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                {centralCommitteeMembers.filter(m => m.rank >= 5 && m.rank <= 8).map(member => (
+                {effectiveMembers.filter(m => m.rank >= 5 && m.rank <= 8).map(member => (
                   <div 
                     key={member.id}
                     onClick={() => setSelectedMember(member)}
@@ -678,7 +680,7 @@ export const ExecutiveCommitteeSection: React.FC<ExecutiveCommitteeSectionProps>
                 </h4>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {centralCommitteeMembers.filter(m => m.category === 'secretaries').map(member => (
+                {effectiveMembers.filter(m => m.category === 'secretaries').map(member => (
                   <div 
                     key={member.id}
                     onClick={() => setSelectedMember(member)}
@@ -716,7 +718,7 @@ export const ExecutiveCommitteeSection: React.FC<ExecutiveCommitteeSectionProps>
                 </h4>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                {centralCommitteeMembers.filter(m => m.category === 'executive_members').map(member => (
+                {effectiveMembers.filter(m => m.category === 'executive_members').map(member => (
                   <div 
                     key={member.id}
                     onClick={() => setSelectedMember(member)}

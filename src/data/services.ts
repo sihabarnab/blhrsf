@@ -1,4 +1,10 @@
 import { FoundationService, FoundationEvent } from '../types';
+import salishImg from '../assets/images/blhrsf_salish_mediation_1788351707622.jpg';
+import servicesBannerImg from '../assets/images/blhrsf_services_banner_1788351691956.jpg';
+import courtLegalAidImg from '../assets/images/court_legal_aid_1794239698386.jpg';
+import womenChildImg from '../assets/images/blhrsf_women_child_1788351723800.jpg';
+import legalWorkshopImg from '../assets/images/legal_awareness_workshop_1794239682664.jpg';
+import emergencyReliefImg from '../assets/images/emergency_relief_aid_1794239660894.jpg';
 
 export const foundationServices: FoundationService[] = [
   {
@@ -15,7 +21,7 @@ export const foundationServices: FoundationService[] = [
       bn: 'বাংলাদেশ লিগ্যাল এন্ড হিউম্যান রাইটস সার্ভিসেস ফাউন্ডেশনের অভিজ্ঞ সালিশ ও মধ্যস্থতাকারী প্যানেল উভয় পক্ষের সম্মতিতে আদালতের দীর্ঘসূত্রিতা পরিহার করে দ্রুত, পক্ষপাতহীন ও বিনামূল্যে পারিবারিক বিরোধ মীমাংসা নিশ্চিত করে।',
       en: 'BLHRSF’s dedicated mediation council resolves domestic and family disagreements peacefully, bypassing protracted court litigation through lawful alternative dispute resolution.'
     },
-    image: '/src/assets/images/blhrsf_salish_mediation_1788351707622.jpg',
+    image: salishImg,
     badge: {
       bn: 'বিকল্প বিরোধ নিষ্পত্তি (ADR)',
       en: 'Alternative Dispute Resolution'
@@ -54,7 +60,7 @@ export const foundationServices: FoundationService[] = [
       bn: 'দেশের যেকোনো প্রান্তে মানবাধিকার লঙ্ঘনের ঘটনা ঘটলে আমাদের কেন্দ্রীয় ও জেলা অনুসন্ধান উইং ঘটনাস্থলে উপস্থিত হয়ে তথ্য প্রমাণ সংগ্রহ করে, ভুক্তভোগীকে তাৎক্ষণিক নিরাপত্তা দেয় এবং সংশ্লিষ্ট কর্তৃপক্ষের বিরুদ্ধে আইনি পদক্ষেপ গ্রহণ করে।',
       en: 'Our dedicated field investigation units deploy across Bangladesh to document rights violations, provide on-ground protection, and initiate legal proceedings against perpetrators.'
     },
-    image: '/src/assets/images/blhrsf_services_banner_1788351691956.jpg',
+    image: servicesBannerImg,
     badge: {
       bn: 'তদন্ত ও অনুসন্ধান উইং',
       en: 'Investigation & Fact-Finding Wing'
@@ -93,7 +99,7 @@ export const foundationServices: FoundationService[] = [
       bn: 'অর্থের অভাবে যেন কোনো নাগরিক ন্যায়বিচার থেকে বঞ্চিত না হয়, সেজন্য দেওয়ানি ও ফৌজদারি উভয় ধরনের মামলায় ফাউন্ডেশনের ১,৪৫০+ তালিকাভুক্ত প্যানেল আইনজীবী বিনামূল্যে আদালতে মামলা পরিচালনা ও জামিন শুনানি করেন।',
       en: 'Ensuring financial hardship never denies justice. Our network of over 1,450 accredited panel advocates provides free court representation and bail hearings.'
     },
-    image: '/src/assets/images/court_legal_aid_1794239698386.jpg',
+    image: courtLegalAidImg,
     badge: {
       bn: 'প্রো-বোনো লিগ্যাল এইড',
       en: 'Pro-Bono Legal Aid'
@@ -132,7 +138,7 @@ export const foundationServices: FoundationService[] = [
       bn: 'নারী ও শিশুদের অধিকার সুরক্ষায় বিশেষ সেল গঠন করে নারী আইনজীবীদের তত্ত্বাবধানে আইনি কাউন্সিলিং, ট্রমা সাপোর্ট এবং আদালতে নারী ও শিশু নির্যাতন দমন ট্রাইব্যুনালে জোরালো আইনি প্রতিনিধিত্ব প্রদান করা হয়।',
       en: 'Specialized women-led legal counseling desks offering rapid crisis response, psychosocial support, and rigorous representation in Women & Children Repression Prevention Tribunals.'
     },
-    image: '/src/assets/images/blhrsf_women_child_1788351723800.jpg',
+    image: womenChildImg,
     badge: {
       bn: 'নারী ও শিশু ডেস্ক',
       en: 'Women & Child Desk'
@@ -171,7 +177,7 @@ export const foundationServices: FoundationService[] = [
       bn: 'আইন না জানার কারণে যাতে সাধারণ মানুষ শোষিত না হয়, সেজন্য স্কুল-কলেজ, বিশ্ববিদ্যালয় ও গ্রামীণ হাট-বাজারে নিয়মিত মানবাধিকার ও আইন সচেতনতামূলক কর্মশালা ও মুক্ত আলোচনা সেশন আয়োজন করা হয়।',
       en: 'Empowering citizens with legal literacy through structured community seminars, educational brochures, and open legal aid clinics across all 64 districts.'
     },
-    image: '/src/assets/images/legal_awareness_workshop_1794239682664.jpg',
+    image: legalWorkshopImg,
     badge: {
       bn: 'গণসচেতনতা কর্মসূচি',
       en: 'Public Awareness Program'
@@ -210,7 +216,7 @@ export const foundationServices: FoundationService[] = [
       bn: 'প্রাকৃতিক বা মানবসৃষ্ট দুর্যোগের সময় প্রান্তিক জনগোষ্ঠীর বেঁচে থাকার মৌলিক অধিকার নিশ্চিত করতে খাদ্য, বস্ত্র ও বিশুদ্ধ পানি সরবরাহের পাশাপাশি পুনর্বাসন ও ভূমি অধিকারের আইনি সুরক্ষা প্রদান করা হয়।',
       en: 'Standing with vulnerable citizens during natural calamities, delivering essential survival relief alongside legal protection for rehabilitation and resettlement.'
     },
-    image: '/src/assets/images/emergency_relief_aid_1794239660894.jpg',
+    image: emergencyReliefImg,
     badge: {
       bn: 'মানবিক ও জরুরি সেল',
       en: 'Humanitarian Response'

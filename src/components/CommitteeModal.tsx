@@ -20,6 +20,7 @@ import { Language, CommitteeCategory, CommitteeMember } from '../types';
 import { centralCommitteeMembers } from '../data/committee';
 import { translations } from '../data/translations';
 import { OfficialLogo } from './OfficialLogo';
+import { generateDocumentPdf, triggerPrintWithPdfFallback } from '../utils/pdfHelpers';
 
 interface CommitteeModalProps {
   isOpen: boolean;
@@ -83,26 +84,26 @@ export const CommitteeModal: React.FC<CommitteeModalProps> = ({
   });
 
   const categoriesList: { id: CommitteeCategory | 'all'; label: string; count: number }[] = [
-    { id: 'all', label: c.allMembers, count: centralCommitteeMembers.length },
+    { id: 'all', label: c.allMembers, count: effectiveMembers.length },
     { 
       id: 'top_leadership', 
       label: language === 'bn' ? 'শীর্ষ নেতৃত্ব' : 'Top Leadership', 
-      count: centralCommitteeMembers.filter(m => m.category === 'top_leadership').length 
+      count: effectiveMembers.filter(m => m.category === 'top_leadership').length 
     },
     { 
       id: 'secretariat', 
       label: language === 'bn' ? 'মহাসচিব ও যুগ্ম মহাসচিব' : 'Secretariat', 
-      count: centralCommitteeMembers.filter(m => m.category === 'secretariat').length 
+      count: effectiveMembers.filter(m => m.category === 'secretariat').length 
     },
     { 
       id: 'secretaries', 
       label: language === 'bn' ? 'সম্পাদকবৃন্দ' : 'Secretaries', 
-      count: centralCommitteeMembers.filter(m => m.category === 'secretaries').length 
+      count: effectiveMembers.filter(m => m.category === 'secretaries').length 
     },
     { 
       id: 'executive_members', 
       label: language === 'bn' ? 'নির্বাহী সদস্য' : 'Executive Members', 
-      count: centralCommitteeMembers.filter(m => m.category === 'executive_members').length 
+      count: effectiveMembers.filter(m => m.category === 'executive_members').length 
     },
   ];
 
@@ -124,11 +125,26 @@ export const CommitteeModal: React.FC<CommitteeModalProps> = ({
   };
 
   const handlePrint = () => {
-    try {
-      window.print();
-    } catch (err) {
-      console.warn('print blocked:', err);
-    }
+    triggerPrintWithPdfFallback(() =>
+      generateDocumentPdf({
+        fileName: 'BLHRSF-Committee-Roster.pdf',
+        headerSubtitle: 'Official Central Executive Committee Roster',
+        title: c.title,
+        metaRows: [
+          [c.totalMembers, String(effectiveMembers.length)],
+          ['Portal', 'https://blhrsf.bd'],
+        ],
+        sections: [
+          {
+            heading: language === 'bn' ? 'কার্যনির্বাহী সদস্যবৃন্দ' : 'Council Officials',
+            lines: effectiveMembers.map(
+              (m) =>
+                `#${m.rank.toString().padStart(2, '0')} | ${m.memberCode || `BLHRSF-CEC-${m.rank.toString().padStart(3, '0')}`} — ${m.name[language]} (${m.designation[language]})`
+            ),
+          },
+        ],
+      })
+    );
   };
 
   return (

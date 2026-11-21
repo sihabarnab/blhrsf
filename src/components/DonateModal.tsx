@@ -14,12 +14,14 @@ import {
   Smartphone,
   CreditCard,
   Sparkles,
-  QrCode
+  QrCode,
+  AlertCircle
 } from 'lucide-react';
 import { Language } from '../types';
 import { translations } from '../data/translations';
 import { saveDonationToFirebase } from '../lib/firebase';
 import { OfficialLogo } from './OfficialLogo';
+import { generateDocumentPdf, triggerPrintWithPdfFallback } from '../utils/pdfHelpers';
 
 interface DonateModalProps {
   isOpen: boolean;
@@ -51,6 +53,8 @@ export const DonateModal: React.FC<DonateModalProps> = ({
     transactionId: string;
     purposeText: string;
   } | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [persistenceNotice, setPersistenceNotice] = useState<string | null>(null);
   const [copiedBank, setCopiedBank] = useState(false);
   const [copiedBkash, setCopiedBkash] = useState(false);
   const [copiedNagad, setCopiedNagad] = useState(false);
@@ -92,6 +96,10 @@ export const DonateModal: React.FC<DonateModalProps> = ({
 
   const handleDonate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    setPersistenceNotice(null);
+
     const finalAmount = Number(customAmount || amount) || 500;
     const selectedPurpose = purposeOptions.find(p => p.id === purpose);
     const purposeText = language === 'bn' ? selectedPurpose?.bn || 'আইনি সহায়তা তহবিল' : selectedPurpose?.en || 'Legal Aid Fund';
@@ -115,10 +123,7 @@ export const DonateModal: React.FC<DonateModalProps> = ({
       purposeText
     };
 
-    setReceiptData(receipt);
-
-    // Save to Firestore
-    saveDonationToFirebase({
+    const saved = await saveDonationToFirebase({
       donorName: receipt.donorName,
       phone: donorPhone,
       email: donorEmail,
@@ -126,13 +131,50 @@ export const DonateModal: React.FC<DonateModalProps> = ({
       paymentMethod: receipt.paymentMethod,
       transactionId: receipt.transactionId,
       purpose: purposeText
-    }).catch(err => console.warn('Donation Firestore write error:', err));
+    });
 
+    if (!saved) {
+      setPersistenceNotice(
+        language === 'bn'
+          ? 'অফলাইন/সীমিত সংযোগ: আপনার ডিজিটাল রশিদ তৈরি হয়েছে, তবে অনলাইন সার্ভারে সিঙ্ক করতে দয়া করে হটলাইনে (+৮৮০ ১৬৭৬-৬৭৭৩৮৯) নিশ্চিত করুন।'
+          : 'Offline/limited sync: Receipt generated locally; please verify with our hotline (+880 1676-677389) for central ledger sync.'
+      );
+    }
+
+    setReceiptData(receipt);
+    setIsSubmitting(false);
     setIsSuccess(true);
   };
 
   const handlePrint = () => {
-    window.print();
+    if (!receiptData) return;
+    triggerPrintWithPdfFallback(() =>
+      generateDocumentPdf({
+        fileName: `${receiptData.receiptNo}.pdf`,
+        headerSubtitle: 'Official Donation Money Receipt (অর্থ প্রাপ্তি রশিদ)',
+        title: language === 'bn' ? 'অনুদান প্রাপ্তি ডিজিটাল রশিদ' : 'Official Donation Money Receipt',
+        metaRows: [
+          [language === 'bn' ? 'রশিদ নম্বর:' : 'Receipt No:', receiptData.receiptNo],
+          [language === 'bn' ? 'তারিখ:' : 'Date:', receiptData.date],
+          [language === 'bn' ? 'দাতার নাম:' : 'Donor Name:', receiptData.donorName],
+          [language === 'bn' ? 'মোবাইল:' : 'Phone:', receiptData.phone],
+          [language === 'bn' ? 'পেমেন্ট মাধ্যম:' : 'Payment Method:', receiptData.paymentMethod],
+          [language === 'bn' ? 'ট্রানজেকশন আইডি:' : 'Transaction ID:', receiptData.transactionId],
+          [language === 'bn' ? 'অনুদানের পরিমাণ:' : 'Amount (BDT):', `BDT ${receiptData.amount.toLocaleString()}/- (${getAmountInWordsBn(receiptData.amount)})`],
+        ],
+        sections: [
+          {
+            heading: language === 'bn' ? 'অনুদানের খাত ও প্রত্যয়ন' : 'Fund Allocation & Certification',
+            lines: [
+              `${language === 'bn' ? 'খাত:' : 'Purpose:'} ${receiptData.purposeText}`,
+              language === 'bn'
+                ? 'বাংলাদেশ লিগ্যাল এইড অ্যান্ড হিউম্যান রাইটস সার্ভিসেস ফাউন্ডেশন (BLHRSF) কর্তৃক ডিজিটালভাবে প্রত্যয়িত রশিদ।'
+                : 'Digitally certified contribution voucher issued by BLHRSF Bangladesh.',
+            ],
+          },
+        ],
+      })
+    );
   };
 
   const copyText = (txt: string, type: 'bank' | 'bkash' | 'nagad') => {
@@ -318,6 +360,14 @@ export const DonateModal: React.FC<DonateModalProps> = ({
                 </div>
               </div>
 
+              {/* Sync Warning Notice if offline */}
+              {persistenceNotice && (
+                <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3 text-xs flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                  <span>{persistenceNotice}</span>
+                </div>
+              )}
+
               {/* Action Buttons for Receipt */}
               <div className="flex items-center justify-between gap-3 pt-2">
                 <button
@@ -333,6 +383,7 @@ export const DonateModal: React.FC<DonateModalProps> = ({
                   type="button"
                   onClick={() => {
                     setIsSuccess(false);
+                    setPersistenceNotice(null);
                     onClose();
                   }}
                   className="bg-neutral-100 hover:bg-neutral-200 text-neutral-800 py-2.5 px-5 rounded-xl text-xs font-bold transition-colors cursor-pointer border border-neutral-300"
@@ -551,12 +602,15 @@ export const DonateModal: React.FC<DonateModalProps> = ({
               <div className="pt-2">
                 <button
                   type="submit"
-                  className="w-full bg-[#c8102e] hover:bg-[#a50d24] text-white py-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all shadow-md cursor-pointer active:scale-98"
+                  disabled={isSubmitting}
+                  className="w-full bg-[#c8102e] hover:bg-[#a50d24] text-white py-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all shadow-md cursor-pointer active:scale-98 disabled:opacity-60"
                 >
                   <HeartHandshake className="w-4 h-4" />
                   <span>
-                    {language === 'bn' 
-                      ? `৳${language === 'bn' ? toBnDigits(customAmount || amount) : (customAmount || amount)} টাকা অনুদান নিশ্চিত করুন ও রশিদ পান` 
+                    {isSubmitting
+                      ? (language === 'bn' ? 'রশিদ তৈরি হচ্ছে...' : 'Processing Receipt...')
+                      : language === 'bn'
+                      ? `৳${toBnDigits(customAmount || amount)} টাকা অনুদান নিশ্চিত করুন ও রশিদ পান`
                       : `Confirm ৳${customAmount || amount} BDT & Get Official Receipt`}
                   </span>
                 </button>

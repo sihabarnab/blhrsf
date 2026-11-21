@@ -52,17 +52,13 @@ import {
   fetchAllCommitteeMembersFromFirebase,
   saveCommitteeMemberToFirebase,
   removeCommitteeMemberFromFirebase,
-  loginWithGoogle, 
-  loginAdminWithDemo, 
-  logoutFirebase, 
+  loginWithGoogle,
+  logoutFirebase,
   subscribeToAuthUser,
   isAuthorizedAdminEmail,
-  verifyAdminPasscode,
-  updateAdminPasscodeInFirebase,
   FirebaseCaseRecord,
   FirebaseApplicationPayload,
-  FirebaseDonationRecord,
-  auth
+  FirebaseDonationRecord
 } from '../lib/firebase';
 import { centralCommitteeMembers } from '../data/committee';
 import { Language, LegalAidCase, CommitteeMember, MembershipApplication, CommitteeCategory } from '../types';
@@ -84,10 +80,21 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<TabType>('overview');
   const [currentUser, setCurrentUser] = useState<any>(null);
-  const [isDemoAuthorized, setIsDemoAuthorized] = useState<boolean>(() => {
-    return localStorage.getItem('blhrsf_admin_session') === 'active';
+  const [adminBearerToken, setAdminBearerToken] = useState<string | null>(null);
+  const [adminStatusInfo, setAdminStatusInfo] = useState<{
+    checked: boolean;
+    mode: 'express' | 'static';
+    source: 'env' | 'claimed' | 'unclaimed';
+    configured: boolean;
+  }>({
+    checked: false,
+    mode: 'static',
+    source: 'unclaimed',
+    configured: false
   });
   const [passcode, setPasscode] = useState('');
+  const [claimPasscode, setClaimPasscode] = useState('');
+  const [claimConfirmPasscode, setClaimConfirmPasscode] = useState('');
   const [passcodeError, setPasscodeError] = useState(false);
   const [isAuthLoading, setIsAuthLoading] = useState(false);
 
@@ -118,6 +125,8 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
   const [approvalCategory, setApprovalCategory] = useState<CommitteeCategory>('executive_members');
   const [approvalMemberCode, setApprovalMemberCode] = useState('');
   const [isProcessingApproval, setIsProcessingApproval] = useState(false);
+  const [memberAppToReject, setMemberAppToReject] = useState<MembershipApplication | null>(null);
+  const [isRejectingMemberApp, setIsRejectingMemberApp] = useState(false);
 
   // Member Removal Confirmation & Feedback States
   const [memberToRemove, setMemberToRemove] = useState<CommitteeMember | null>(null);
@@ -187,13 +196,53 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
     }
   };
 
+  const isGoogleAdmin = Boolean(
+    currentUser &&
+    currentUser.emailVerified &&
+    isAuthorizedAdminEmail(currentUser.email)
+  );
+  const isAccessAllowed = isGoogleAdmin || Boolean(adminBearerToken);
+
+  // Fetch Express admin status when modal opens
   useEffect(() => {
-    if (isOpen && (currentUser || isDemoAuthorized)) {
+    if (!isOpen) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/admin/status');
+        const contentType = res.headers.get('content-type') || '';
+        if (!res.ok || !contentType.includes('application/json')) {
+          if (!cancelled) {
+            setAdminStatusInfo({ checked: true, mode: 'static', source: 'unclaimed', configured: false });
+          }
+          return;
+        }
+        const data = await res.json();
+        if (!cancelled && data?.mode === 'express') {
+          setAdminStatusInfo({
+            checked: true,
+            mode: 'express',
+            source: data.source || 'unclaimed',
+            configured: Boolean(data.configured)
+          });
+        }
+      } catch {
+        if (!cancelled) {
+          setAdminStatusInfo({ checked: true, mode: 'static', source: 'unclaimed', configured: false });
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (isOpen && isAccessAllowed) {
       loadDashboardData();
     }
-  }, [isOpen, currentUser, isDemoAuthorized]);
+  }, [isOpen, isAccessAllowed]);
 
-  const [adminEmail, setAdminEmail] = useState('Sihabarnab123@gmail.com');
   const [authErrorReason, setAuthErrorReason] = useState<string | null>(null);
   const [isChangingPasscode, setIsChangingPasscode] = useState(false);
   const [newPasscodeSetting, setNewPasscodeSetting] = useState('');
@@ -204,6 +253,48 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
     setTimeout(() => setToastMessage(null), 4000);
   };
 
+  const handleClaimPasscode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasscodeError(false);
+    setAuthErrorReason(null);
+
+    if (claimPasscode.trim().length < 8) {
+      setPasscodeError(true);
+      setAuthErrorReason('নিরাপত্তার স্বার্থে পাসকোড কমপক্ষে ৮ অক্ষরের হতে হবে।');
+      return;
+    }
+    if (claimPasscode.trim() !== claimConfirmPasscode.trim()) {
+      setPasscodeError(true);
+      setAuthErrorReason('উভয় পাসকোড মিলছে না। অনুগ্রহ করে একই পাসকোড দিন।');
+      return;
+    }
+
+    setIsAuthLoading(true);
+    try {
+      const res = await fetch('/api/admin/claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode: claimPasscode.trim() })
+      });
+      const data = await res.json();
+      if (res.ok && data?.token) {
+        setAdminBearerToken(data.token);
+        setAdminStatusInfo(prev => ({ ...prev, source: 'claimed', configured: true }));
+        setClaimPasscode('');
+        setClaimConfirmPasscode('');
+        showToast('১ম বারের মতো অ্যাডমিন পাসকোড নির্ধারিত ও প্যানেল আনলক হয়েছে।');
+      } else {
+        setPasscodeError(true);
+        setAuthErrorReason(data?.error || 'পাসকোড সেট করা সম্ভব হয়নি।');
+      }
+    } catch {
+      setPasscodeError(true);
+      setAuthErrorReason('সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি।');
+    } finally {
+      setIsAuthLoading(false);
+    }
+  };
+
   const handlePasscodeLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setPasscodeError(false);
@@ -211,16 +302,26 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
     setIsAuthLoading(true);
 
     try {
-      const result = await verifyAdminPasscode(passcode);
-      if (result.authorized) {
-        setIsDemoAuthorized(true);
-        localStorage.setItem('blhrsf_admin_session', 'active');
-        localStorage.setItem('blhrsf_admin_authorized_email', 'Sihabarnab123@gmail.com');
+      const res = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode: passcode.trim() })
+      });
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        setPasscodeError(true);
+        setAuthErrorReason('এই হোস্টিংয়ে সার্ভার পাসকোড এন্ডপয়েন্ট সক্রিয় নয়। অনুগ্রহ করে গুগল অ্যাডমিন সাইন-ইন ব্যবহার করুন।');
+        return;
+      }
+      const data = await res.json();
+      if (res.ok && data?.authorized && data?.token) {
+        setAdminBearerToken(data.token);
+        setPasscode('');
         setPasscodeError(false);
-        showToast('অ্যাডমিন প্যানেল সফলভাবে আনলক হয়েছে। লাইভ ডেটা লোড হচ্ছে...');
+        showToast('অ্যাডমিন প্যানেল সফলভাবে আনলক হয়েছে।');
       } else {
         setPasscodeError(true);
-        setAuthErrorReason(result.reason || 'ভুল পাসকোড প্রদান করা হয়েছে।');
+        setAuthErrorReason(data?.error || 'ভুল পাসকোড প্রদান করা হয়েছে।');
       }
     } catch (err) {
       console.error('Admin Auth Check Failed:', err);
@@ -234,23 +335,22 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
   const handleGoogleLogin = async () => {
     setIsAuthLoading(true);
     setAuthErrorReason(null);
+    setPasscodeError(false);
     try {
       const user = await loginWithGoogle();
       if (user) {
-        if (isAuthorizedAdminEmail(user.email)) {
-          setIsDemoAuthorized(true);
-          localStorage.setItem('blhrsf_admin_session', 'active');
-          localStorage.setItem('blhrsf_admin_authorized_email', (user.email || '').toLowerCase());
+        if (user.emailVerified && isAuthorizedAdminEmail(user.email)) {
           showToast(`স্বাগতম অ্যাডমিন, ${user.displayName || user.email}!`);
         } else {
           await logoutFirebase();
-          setIsDemoAuthorized(false);
-          setAuthErrorReason(`অননুমোদিত ইমেইল (${user.email})! শুধুমাত্র Sihabarnab123@gmail.com এই প্যানেলে এক্সেস করতে পারেন।`);
+          setPasscodeError(true);
+          setAuthErrorReason(`অননুমোদিত অথবা যাচাইবিহীন ইমেইল (${user.email || 'Unknown'})! শুধুমাত্র অনুমোদিত এক্সিকিউটিভ অ্যাডমিন অ্যাকাউন্ট অনুমোদিত।`);
         }
       }
     } catch (err: any) {
-      console.warn('Google Sign-in failed (likely iframe popup restriction):', err);
-      setAuthErrorReason('ব্রাউজার পপআপ সীমাবদ্ধ থাকলে নিচের সিকিউর পাসকোড ইনপুট ব্যবহার করুন।');
+      console.warn('Google Sign-in failed:', err);
+      setPasscodeError(true);
+      setAuthErrorReason('ব্রাউজারে গুগল সাইন-ইন পপআপ সম্পন্ন করা যায়নি। পপআপ অনুমতি দিয়ে পুনরায় চেষ্টা করুন।');
     } finally {
       setIsAuthLoading(false);
     }
@@ -258,19 +358,32 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
 
   const handleUpdatePasscode = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newPasscodeSetting || newPasscodeSetting.trim().length < 4) {
-      showToast('পাসকোড কমপক্ষে ৪ অক্ষরের হতে হবে।');
+    if (!newPasscodeSetting || newPasscodeSetting.trim().length < 8) {
+      showToast('পাসকোড কমপক্ষে ৮ অক্ষরের হতে হবে।');
+      return;
+    }
+    if (!adminBearerToken) {
+      showToast('পাসকোড পরিবর্তনের জন্য সার্ভার পাসকোড সেশন প্রয়োজন।');
       return;
     }
     setIsSavingPasscode(true);
     try {
-      const ok = await updateAdminPasscodeInFirebase(newPasscodeSetting.trim());
-      if (ok) {
-        showToast('অ্যাডমিন পাসকোড সফলভাবে পরিবর্তন ও ফায়ারবেজে সুরক্ষিত করা হয়েছে!');
+      const res = await fetch('/api/admin/change-passcode', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminBearerToken}`
+        },
+        body: JSON.stringify({ newPasscode: newPasscodeSetting.trim() })
+      });
+      const data = await res.json();
+      if (res.ok && data?.updated) {
+        if (data.token) setAdminBearerToken(data.token);
+        showToast('সার্ভার সেশন পাসকোড সফলভাবে পরিবর্তন করা হয়েছে!');
         setNewPasscodeSetting('');
         setIsChangingPasscode(false);
       } else {
-        showToast('পাসকোড পরিবর্তনে সমস্যা হয়েছে।');
+        showToast(data?.error || 'পাসকোড পরিবর্তনে সমস্যা হয়েছে।');
       }
     } catch (err) {
       console.error('Update passcode error:', err);
@@ -282,9 +395,8 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
 
   const handleLogout = async () => {
     await logoutFirebase();
-    setIsDemoAuthorized(false);
-    localStorage.removeItem('blhrsf_admin_session');
-    localStorage.removeItem('blhrsf_admin_authorized_email');
+    setAdminBearerToken(null);
+    setPasscode('');
     showToast('অ্যাডমিন সেশন সফলভাবে লগআউট হয়েছে।');
   };
 
@@ -443,6 +555,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
         phone: selectedMembershipForApproval.phone,
         email: selectedMembershipForApproval.email,
         location: `${selectedMembershipForApproval.district}, Bangladesh`,
+        avatarUrl: selectedMembershipForApproval.avatarUrl,
         memberCode: approvalMemberCode || `BLHRSF-CEC-${approvalRank.toString().padStart(3, '0')}`,
         status: 'active'
       };
@@ -473,16 +586,29 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
     }
   };
 
-  // Reject Membership Application
-  const handleRejectMembership = async (appId: string) => {
-    if (!window.confirm('আপনি কি নিশ্চিত যে আবেদনটি বাতিল করতে চান?')) return;
+  // Prompt rejection confirmation modal
+  const handlePromptRejectMembership = (app: MembershipApplication) => {
+    setMemberAppToReject(app);
+  };
+
+  // Confirm rejection of Membership Application
+  const handleConfirmRejectMembership = async () => {
+    if (!memberAppToReject) return;
+    setIsRejectingMemberApp(true);
     try {
-      await updateMembershipApplicationStatusInFirebase(appId, 'rejected');
-      showToast('আবেদনটি বাতিল হিসেবে চিহ্নিত করা হয়েছে।');
-      await loadDashboardData();
+      const ok = await updateMembershipApplicationStatusInFirebase(memberAppToReject.applicationId, 'rejected');
+      if (ok) {
+        showToast('আবেদনটি বাতিল হিসেবে চিহ্নিত করা হয়েছে।');
+        setMemberAppToReject(null);
+        await loadDashboardData();
+      } else {
+        showToast('আবেদন বাতিল করতে অনুমতি বা নেটওয়ার্ক সমস্যা হয়েছে। অনুগ্রহ করে গুগল অ্যাডমিন হিসেবে সাইন-ইন নিশ্চিত করুন।');
+      }
     } catch (err) {
       console.error('Error rejecting membership:', err);
       showToast('বাতিল করতে সমস্যা হয়েছে।');
+    } finally {
+      setIsRejectingMemberApp(false);
     }
   };
 
@@ -588,8 +714,6 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
 
   if (!isOpen) return null;
 
-  const isAccessAllowed = Boolean(currentUser || isDemoAuthorized);
-
   // Filtered lists
   const filteredApplications = applications.filter(app => {
     const matchesSearch = 
@@ -675,18 +799,20 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                 <div className="hidden md:flex items-center gap-2 bg-neutral-800/80 px-3 py-1.5 rounded-md border border-neutral-700 text-xs">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
                   <span className="text-neutral-300 font-mono text-[11px]">
-                    {currentUser?.email || localStorage.getItem('blhrsf_admin_authorized_email') || 'Sihabarnab123@gmail.com'}
+                    {isGoogleAdmin ? currentUser?.email : 'Executive Session'}
                   </span>
                 </div>
 
-                <button
-                  onClick={() => setIsChangingPasscode(!isChangingPasscode)}
-                  className="px-2.5 py-1.5 text-xs bg-neutral-800 hover:bg-neutral-700 text-amber-300 rounded border border-neutral-700 flex items-center gap-1.5 transition-colors cursor-pointer"
-                  title="পাসকোড পরিবর্তন করুন"
-                >
-                  <Lock className="w-3.5 h-3.5 text-amber-400" />
-                  <span className="hidden sm:inline">পাসকোড পরিবর্তন</span>
-                </button>
+                {adminBearerToken && adminStatusInfo.mode === 'express' && adminStatusInfo.source !== 'env' && (
+                  <button
+                    onClick={() => setIsChangingPasscode(!isChangingPasscode)}
+                    className="px-2.5 py-1.5 text-xs bg-neutral-800 hover:bg-neutral-700 text-amber-300 rounded border border-neutral-700 flex items-center gap-1.5 transition-colors cursor-pointer"
+                    title="পাসকোড পরিবর্তন করুন"
+                  >
+                    <Lock className="w-3.5 h-3.5 text-amber-400" />
+                    <span className="hidden sm:inline">পাসকোড পরিবর্তন</span>
+                  </button>
+                )}
 
                 <button 
                   onClick={handleLogout}
@@ -735,74 +861,158 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
               <p className="text-[11px] sm:text-xs text-neutral-500 mb-4 leading-relaxed">
                 {language === 'bn'
                   ? 'কমিটি সদস্যপদ অনুমোদন, প্যানেল ব্যবস্থাপনা ও কেস পরিচালনার জন্য অনুমোদিত লগইন প্রয়োজন।'
-                  : 'Authentication required to manage confidential member applications, panel leadership, and live tracking.'}
+                  : 'Verified executive authentication required to manage confidential applications and live cases.'}
               </p>
 
-            {/* Standard Google Sign In without exposing personal email */}
-            <button
-              onClick={handleGoogleLogin}
-              disabled={isAuthLoading}
-              className="w-full bg-neutral-900 hover:bg-black text-white font-semibold py-2.5 px-4 rounded-lg flex items-center justify-center gap-2.5 text-xs sm:text-sm transition-all shadow cursor-pointer border border-neutral-800"
-            >
-              <LogIn className="w-4 h-4 text-emerald-400" />
-              <span>{isAuthLoading ? 'যাচাই করা হচ্ছে...' : 'গুগল দিয়ে সাইন-ইন করুন (Google Auth)'}</span>
-            </button>
+              {/* Standard Google Sign In */}
+              <button
+                onClick={handleGoogleLogin}
+                disabled={isAuthLoading}
+                className="w-full bg-neutral-900 hover:bg-black text-white font-semibold py-2.5 px-4 rounded-lg flex items-center justify-center gap-2.5 text-xs sm:text-sm transition-all shadow cursor-pointer border border-neutral-800"
+              >
+                <LogIn className="w-4 h-4 text-emerald-400" />
+                <span>{isAuthLoading ? 'যাচাই করা হচ্ছে...' : 'গুগল দিয়ে সাইন-ইন করুন (Google Auth)'}</span>
+              </button>
 
-            {/* Perfectly Centered Divider */}
-            <div className="relative w-full my-3.5 flex items-center justify-center">
-              <div className="border-t border-neutral-200 w-full"></div>
-              <span className="absolute bg-white px-3 text-[11px] text-neutral-400 uppercase font-semibold tracking-wider">
-                অথবা পাসকোড
-              </span>
-            </div>
+              {adminStatusInfo.checked && adminStatusInfo.mode === 'express' ? (
+                <>
+                  <div className="relative w-full my-3.5 flex items-center justify-center">
+                    <div className="border-t border-neutral-200 w-full"></div>
+                    <span className="absolute bg-white px-3 text-[11px] text-neutral-400 uppercase font-semibold tracking-wider">
+                      {adminStatusInfo.source === 'unclaimed' ? 'অথবা ১ম বারের পাসকোড সেট' : 'অথবা সার্ভার পাসকোড'}
+                    </span>
+                  </div>
 
-            {/* Streamlined Passcode Login Form */}
-            <form onSubmit={handlePasscodeLogin} className="w-full space-y-2.5">
-              <div className="text-left space-y-1">
-                <label className="text-[11px] font-bold text-neutral-700">গোপন অ্যাডমিন পাসকোড / পিন</label>
-                <input 
-                  type="password" 
-                  value={passcode}
-                  onChange={(e) => {
-                    setPasscode(e.target.value);
-                    setPasscodeError(false);
-                    setAuthErrorReason(null);
-                  }}
-                  placeholder="আপনার গোপন পাসকোড লিখুন"
-                  autoFocus
-                  required
-                  className="w-full px-3.5 py-2 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#c8102e] transition-shadow placeholder:text-neutral-400"
-                />
-              </div>
+                  {adminStatusInfo.source === 'unclaimed' ? (
+                    <form onSubmit={handleClaimPasscode} className="w-full space-y-2.5 text-left">
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-neutral-700">নতুন অ্যাডমিন পাসকোড সেট করুন (ন্যূনতম ৮ অক্ষর)</label>
+                        <input
+                          type="password"
+                          value={claimPasscode}
+                          onChange={(e) => {
+                            setClaimPasscode(e.target.value);
+                            setPasscodeError(false);
+                            setAuthErrorReason(null);
+                          }}
+                          placeholder="কমপক্ষে ৮ অক্ষরের শক্তিশালী পাসকোড"
+                          required
+                          minLength={8}
+                          className="w-full px-3.5 py-2 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#c8102e] transition-shadow placeholder:text-neutral-400"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-neutral-700">পাসকোড নিশ্চিত করুন</label>
+                        <input
+                          type="password"
+                          value={claimConfirmPasscode}
+                          onChange={(e) => {
+                            setClaimConfirmPasscode(e.target.value);
+                            setPasscodeError(false);
+                            setAuthErrorReason(null);
+                          }}
+                          placeholder="পুনরায় পাসকোড লিখুন"
+                          required
+                          minLength={8}
+                          className="w-full px-3.5 py-2 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#c8102e] transition-shadow placeholder:text-neutral-400"
+                        />
+                      </div>
+                      {passcodeError && authErrorReason && (
+                        <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 flex items-start gap-2">
+                          <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
+                          <span>{authErrorReason}</span>
+                        </div>
+                      )}
+                      <button
+                        type="submit"
+                        disabled={isAuthLoading}
+                        className="w-full bg-[#c8102e] hover:bg-[#a50d24] text-white font-semibold py-2.5 px-4 rounded-lg text-sm transition-all shadow cursor-pointer flex items-center justify-center gap-2"
+                      >
+                        <ShieldCheck className="w-4 h-4 text-amber-300" />
+                        <span>{isAuthLoading ? 'সংরক্ষণ হচ্ছে...' : 'পাসকোড সেট ও প্যানেল আনলক করুন'}</span>
+                      </button>
+                    </form>
+                  ) : (
+                    <form onSubmit={handlePasscodeLogin} className="w-full space-y-2.5">
+                      <div className="text-left space-y-1">
+                        <label className="text-[11px] font-bold text-neutral-700">গোপন অ্যাডমিন পাসকোড</label>
+                        <input
+                          type="password"
+                          value={passcode}
+                          onChange={(e) => {
+                            setPasscode(e.target.value);
+                            setPasscodeError(false);
+                            setAuthErrorReason(null);
+                          }}
+                          placeholder="আপনার গোপন পাসকোড লিখুন"
+                          required
+                          className="w-full px-3.5 py-2 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#c8102e] transition-shadow placeholder:text-neutral-400"
+                        />
+                      </div>
 
-              {passcodeError && (
-                <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 text-left flex items-start gap-2 animate-in fade-in">
-                  <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
-                  <span>{authErrorReason || 'ভুল পাসকোড প্রদান করা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।'}</span>
+                      {passcodeError && (
+                        <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 text-left flex items-start gap-2 animate-in fade-in">
+                          <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
+                          <span>{authErrorReason || 'ভুল পাসকোড প্রদান করা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।'}</span>
+                        </div>
+                      )}
+
+                      <button
+                        type="submit"
+                        disabled={isAuthLoading}
+                        className="w-full bg-[#c8102e] hover:bg-[#a50d24] text-white font-semibold py-2.5 px-4 rounded-lg text-sm transition-all shadow cursor-pointer flex items-center justify-center gap-2"
+                      >
+                        <ShieldCheck className="w-4 h-4 text-amber-300" />
+                        <span>{isAuthLoading ? 'যাচাই হচ্ছে...' : 'সুরক্ষিত প্যানেল আনলক করুন'}</span>
+                      </button>
+                    </form>
+                  )}
+                </>
+              ) : (
+                <div className="w-full mt-4 space-y-2">
+                  {passcodeError && authErrorReason && (
+                    <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 text-left flex items-start gap-2">
+                      <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
+                      <span>{authErrorReason}</span>
+                    </div>
+                  )}
+                  <p className="text-[11px] text-neutral-500 bg-neutral-50 border border-neutral-200 rounded-lg p-2.5 leading-relaxed">
+                    সকল ডাটাবেস রেকর্ড সুরক্ষিত রাখতে শুধুমাত্র অনুমোদিত ফাউন্ডেশন ইমেইল দিয়ে Google Auth সাইন-ইন অনুমোদিত।
+                  </p>
                 </div>
               )}
-
-              <button
-                type="submit"
-                disabled={isAuthLoading}
-                className="w-full bg-[#c8102e] hover:bg-[#a50d24] text-white font-semibold py-2.5 px-4 rounded-lg text-sm transition-all shadow cursor-pointer flex items-center justify-center gap-2"
-              >
-                <ShieldCheck className="w-4 h-4 text-amber-300" />
-                <span>{isAuthLoading ? 'যাচাই হচ্ছে...' : 'সুরক্ষিত প্যানেল আনলক করুন'}</span>
-              </button>
-            </form>
+            </div>
           </div>
-        </div>
         ) : (
           /* Main Dashboard Content */
           <div className="flex-1 flex flex-col min-h-0 bg-neutral-50">
+            {/* Firebase Auth Notice Banner when logged in via Express Passcode only */}
+            {!isGoogleAdmin && adminBearerToken && (
+              <div className="bg-amber-50 border-b border-amber-200 px-5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2 text-amber-900">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0" />
+                  <span>
+                    লাইভ ফায়ারবেজ ডাটাবেসে গোপনীয় আবেদন পড়া ও পরিবর্তন সেভ করতে অনুগ্রহ করে গুগল অ্যাডমিন অ্যাকাউন্টে সাইন-ইন করুন।
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleGoogleLogin}
+                  className="bg-neutral-900 hover:bg-black text-white px-3 py-1 rounded text-[11px] font-semibold cursor-pointer flex items-center gap-1.5"
+                >
+                  <LogIn className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>গুগল সাইন-ইন</span>
+                </button>
+              </div>
+            )}
+
             {/* Inline Passcode Change Banner */}
             {isChangingPasscode && (
               <div className="bg-amber-50 border-b border-amber-200 px-5 py-3 text-xs flex flex-wrap items-center justify-between gap-3 animate-in slide-in-from-top-2">
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-amber-700 flex-shrink-0" />
                   <span className="font-semibold text-amber-900">
-                    অ্যাডমিন সিক্রেট পাসওয়ার্ড পরিবর্তন (Sihabarnab123@gmail.com):
+                    সার্ভার অ্যাডমিন পাসকোড পরিবর্তন:
                   </span>
                 </div>
 
@@ -811,7 +1021,8 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                     type="password"
                     value={newPasscodeSetting}
                     onChange={(e) => setNewPasscodeSetting(e.target.value)}
-                    placeholder="নতুন পাসওয়ার্ড বা পিন দিন"
+                    placeholder="নতুন পাসকোড (কমপক্ষে ৮ অক্ষর)"
+                    minLength={8}
                     required
                     className="bg-white px-3 py-1.5 rounded border border-amber-300 text-xs focus:outline-none focus:ring-1 focus:ring-amber-500"
                   />
@@ -1059,22 +1270,31 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                       ) : (
                         membershipApps.slice(0, 5).map((app) => (
                           <div key={app.applicationId} className="p-4 hover:bg-neutral-50 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <div className="space-y-1">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span className="font-mono text-xs font-bold text-neutral-900 bg-neutral-100 px-2 py-0.5 rounded border border-neutral-300">
-                                  {app.applicationId}
-                                </span>
-                                <span className="text-xs font-bold text-neutral-900">
-                                  {app.fullNameBn} ({app.fullNameEn})
-                                </span>
-                                <span className="text-neutral-400">•</span>
-                                <span className="text-xs text-neutral-600 font-medium">
-                                  {app.profession}
-                                </span>
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-10 rounded-full bg-neutral-100 border border-neutral-200 overflow-hidden flex items-center justify-center flex-shrink-0">
+                                {app.avatarUrl ? (
+                                  <img src={app.avatarUrl} alt={app.fullNameBn} className="w-full h-full object-cover" />
+                                ) : (
+                                  <User className="w-5 h-5 text-neutral-400" />
+                                )}
                               </div>
-                              <p className="text-xs text-neutral-600">
-                                জেলা: <strong className="text-neutral-800">{app.district}</strong> • ফোন: <strong className="text-neutral-800">{app.phone}</strong>
-                              </p>
+                              <div className="space-y-1">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="font-mono text-xs font-bold text-neutral-900 bg-neutral-100 px-2 py-0.5 rounded border border-neutral-300">
+                                    {app.applicationId}
+                                  </span>
+                                  <span className="text-xs font-bold text-neutral-900">
+                                    {app.fullNameBn} ({app.fullNameEn})
+                                  </span>
+                                  <span className="text-neutral-400">•</span>
+                                  <span className="text-xs text-neutral-600 font-medium">
+                                    {app.profession}
+                                  </span>
+                                </div>
+                                <p className="text-xs text-neutral-600">
+                                  জেলা: <strong className="text-neutral-800">{app.district}</strong> • ফোন: <strong className="text-neutral-800">{app.phone}</strong>
+                                </p>
+                              </div>
                             </div>
 
                             <div className="flex items-center gap-2 flex-shrink-0">
@@ -1200,8 +1420,19 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                                     {app.applicationId}
                                   </td>
                                   <td className="py-2.5 px-3">
-                                    <div className="font-bold text-neutral-900">{app.fullNameBn}</div>
-                                    <div className="text-[11px] text-neutral-500">{app.fullNameEn} • {app.profession}</div>
+                                    <div className="flex items-center gap-2.5">
+                                      <div className="w-9 h-9 rounded-full bg-neutral-100 border border-neutral-200 overflow-hidden flex items-center justify-center flex-shrink-0">
+                                        {app.avatarUrl ? (
+                                          <img src={app.avatarUrl} alt={app.fullNameBn} className="w-full h-full object-cover" />
+                                        ) : (
+                                          <User className="w-4 h-4 text-neutral-400" />
+                                        )}
+                                      </div>
+                                      <div>
+                                        <div className="font-bold text-neutral-900">{app.fullNameBn}</div>
+                                        <div className="text-[11px] text-neutral-500">{app.fullNameEn} • {app.profession}</div>
+                                      </div>
+                                    </div>
                                   </td>
                                   <td className="py-2.5 px-3 text-neutral-700">
                                     <div>{app.phone}</div>
@@ -1238,8 +1469,8 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                                             অনুমোদন
                                           </button>
                                           <button
-                                            onClick={() => handleRejectMembership(app.applicationId)}
-                                            className="bg-neutral-200 hover:bg-red-100 text-neutral-700 hover:text-red-700 px-2 py-1 rounded text-[11px] font-semibold transition-colors"
+                                            onClick={() => handlePromptRejectMembership(app)}
+                                            className="bg-neutral-200 hover:bg-red-100 text-neutral-700 hover:text-red-700 px-2 py-1 rounded text-[11px] font-semibold transition-colors cursor-pointer"
                                             title="Reject Application"
                                           >
                                             বাতিল
@@ -1367,13 +1598,22 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                                   </span>
                                 </div>
 
-                                <div>
-                                  <h4 className="text-sm font-bold text-neutral-900">
-                                    {member.name.bn}
-                                  </h4>
-                                  <p className="text-xs text-neutral-500 font-medium">
-                                    {member.name.en}
-                                  </p>
+                                <div className="flex items-center gap-2.5">
+                                  <div className="w-10 h-10 rounded-full bg-neutral-100 border border-neutral-200 overflow-hidden flex items-center justify-center flex-shrink-0">
+                                    {member.avatarUrl ? (
+                                      <img src={member.avatarUrl} alt={member.name.bn} className="w-full h-full object-cover" />
+                                    ) : (
+                                      <User className="w-5 h-5 text-neutral-400" />
+                                    )}
+                                  </div>
+                                  <div className="min-w-0">
+                                    <h4 className="text-sm font-bold text-neutral-900 truncate">
+                                      {member.name.bn}
+                                    </h4>
+                                    <p className="text-xs text-neutral-500 font-medium truncate">
+                                      {member.name.en}
+                                    </p>
+                                  </div>
                                 </div>
 
                                 <div className="text-xs bg-neutral-50 p-2.5 rounded border border-neutral-100 space-y-1">
@@ -1508,10 +1748,23 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                             </select>
                           </div>
 
-                          <div className="bg-neutral-50 p-3 rounded-lg border border-neutral-200 text-neutral-600 space-y-1">
-                            <span className="font-bold text-neutral-800 block">আবেদনকারীর প্রোফাইল:</span>
-                            <p>পেশা: {selectedMembershipForApproval.profession} • জেলা: {selectedMembershipForApproval.district}</p>
-                            <p>ফোন: {selectedMembershipForApproval.phone} • এনআইডি: {selectedMembershipForApproval.nid}</p>
+                          <div className="bg-neutral-50 p-3 rounded-lg border border-neutral-200 text-neutral-600 flex items-center gap-3">
+                            <div className="w-14 h-14 rounded-lg bg-white border border-neutral-200 overflow-hidden flex items-center justify-center flex-shrink-0">
+                              {selectedMembershipForApproval.avatarUrl ? (
+                                <img
+                                  src={selectedMembershipForApproval.avatarUrl}
+                                  alt={selectedMembershipForApproval.fullNameBn}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <User className="w-6 h-6 text-neutral-400" />
+                              )}
+                            </div>
+                            <div className="space-y-1">
+                              <span className="font-bold text-neutral-800 block">আবেদনকারীর প্রোফাইল:</span>
+                              <p>পেশা: {selectedMembershipForApproval.profession} • জেলা: {selectedMembershipForApproval.district}</p>
+                              <p>ফোন: {selectedMembershipForApproval.phone} • এনআইডি: {selectedMembershipForApproval.nid}</p>
+                            </div>
                           </div>
                         </div>
 
@@ -1772,6 +2025,64 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                           </button>
                         </div>
 
+                      </div>
+                    </div>
+                  )}
+
+                  {/* MEMBERSHIP APPLICATION REJECT CONFIRMATION MODAL */}
+                  {memberAppToReject && (
+                    <div className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
+                      <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl border border-neutral-200 space-y-4">
+                        <div className="flex items-start justify-between">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center flex-shrink-0">
+                              <AlertTriangle className="w-5 h-5" />
+                            </div>
+                            <div>
+                              <h3 className="text-base font-bold text-neutral-900">
+                                সদস্যপদ আবেদন বাতিল নিশ্চিতকরণ
+                              </h3>
+                              <p className="text-xs text-neutral-500">
+                                {memberAppToReject.applicationId}
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => !isRejectingMemberApp && setMemberAppToReject(null)}
+                            className="p-1 hover:bg-neutral-100 rounded text-neutral-400 hover:text-neutral-600 cursor-pointer"
+                          >
+                            <X className="w-5 h-5" />
+                          </button>
+                        </div>
+
+                        <div className="p-3 bg-neutral-50 rounded-lg border border-neutral-200 text-xs space-y-1">
+                          <div className="font-bold text-neutral-900">{memberAppToReject.fullNameBn}</div>
+                          <div className="text-neutral-600">{memberAppToReject.profession} • {memberAppToReject.district}</div>
+                        </div>
+
+                        <p className="text-xs text-neutral-600">
+                          আপনি কি নিশ্চিত যে এই সদস্যপদ আবেদনটি বাতিল (Rejected) হিসেবে চিহ্নিত করতে চান?
+                        </p>
+
+                        <div className="pt-2 flex items-center justify-end gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() => setMemberAppToReject(null)}
+                            disabled={isRejectingMemberApp}
+                            className="px-4 py-2 rounded-lg text-xs font-semibold text-neutral-700 bg-neutral-100 hover:bg-neutral-200 cursor-pointer"
+                          >
+                            ফিরে যান
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleConfirmRejectMembership}
+                            disabled={isRejectingMemberApp}
+                            className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-50"
+                          >
+                            {isRejectingMemberApp ? 'বাতিল হচ্ছে...' : 'হ্যাঁ, আবেদন বাতিল করুন'}
+                          </button>
+                        </div>
                       </div>
                     </div>
                   )}

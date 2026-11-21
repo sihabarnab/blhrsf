@@ -41,7 +41,13 @@ export const FloatingWhatsApp: React.FC<FloatingWhatsAppProps> = ({
   const handleSend = (text: string) => {
     const encoded = encodeURIComponent(text.trim() || 'আসসালামু আলাইকুম, বিএলএইচআরএসএফ ফাউন্ডেশনের আইনি সহায়তা সম্পর্কে জানতে চাই।');
     const url = `https://wa.me/${officialNumber}?text=${encoded}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
+    const link = document.createElement('a');
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
   return (
@@ -55,11 +61,11 @@ export const FloatingWhatsApp: React.FC<FloatingWhatsAppProps> = ({
               <div className="relative">
                 <div className="w-10 h-10 rounded-full bg-white p-0.5 shadow-md flex items-center justify-center overflow-hidden">
                   <img 
-                    src="/logo.png" 
+                    src="/assets/aistudio/logo_2df543a2.png" 
                     alt="BLHRSF Logo" 
-                    className="w-full h-full object-contain"
+                    className="w-full h-full object-contain rounded-full"
                     onError={(e) => {
-                      (e.target as HTMLImageElement).src = '/logo.jpg';
+                      (e.target as HTMLImageElement).src = '/logo.png';
                     }}
                   />
                 </div>
@@ -151,7 +157,7 @@ export const FloatingWhatsApp: React.FC<FloatingWhatsAppProps> = ({
             {/* Direct Call Alternative */}
             <div className="pt-2 border-t border-neutral-200 flex items-center justify-between text-xs">
               <a
-                href={`tel:${officialNumber}`}
+                href={`tel:+${officialNumber}`}
                 className="text-neutral-700 hover:text-emerald-700 font-semibold flex items-center gap-1.5 transition-colors"
               >
                 <Phone className="w-3.5 h-3.5 text-emerald-600" />

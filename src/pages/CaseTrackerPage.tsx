@@ -21,6 +21,7 @@ import {
 import { Language, LegalAidCase } from '../types';
 import { sampleLegalAidCases } from '../data/lawyersAndBranches';
 import { getCaseByTrackingIdFromFirebase } from '../lib/firebase';
+import { generateDocumentPdf, triggerPrintWithPdfFallback } from '../utils/pdfHelpers';
 
 interface CaseTrackerPageProps {
   language: Language;
@@ -209,12 +210,39 @@ export const CaseTrackerPage: React.FC<CaseTrackerPageProps> = ({
                   </h2>
                 </div>
 
-                <button 
-                  onClick={() => window.print()}
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerPrintWithPdfFallback(() =>
+                      generateDocumentPdf({
+                        fileName: `Case-${searchedCase.trackingId}.pdf`,
+                        headerSubtitle: 'BLHRSF Online Case Tracking & Legal Dossier',
+                        title: `আইনি সহায়তা নথি — ${searchedCase.trackingId}`,
+                        metaRows: [
+                          ['ট্র্যাকিং নম্বর:', searchedCase.trackingId],
+                          ['বর্তমান অবস্থা:', searchedCase.status],
+                          ['আবেদনকারী / ভিকটিম:', searchedCase.victimName],
+                          ['জেলা ও অধিক্ষেত্র:', `${searchedCase.district}, ${searchedCase.division}`],
+                          ['নিযুক্ত প্যানেল আইনজীবী:', searchedCase.assignedAdvocate || 'প্রক্রিয়াধীন'],
+                          ['আদালত / পর্যায়:', searchedCase.courtName || `${searchedCase.district} জেলা আদালত`],
+                          ['পরবর্তী পদক্ষেপ / শুনানি:', searchedCase.nextUpdate || 'শীঘ্রই হালনাগাদ করা হবে'],
+                        ],
+                        sections: [
+                          {
+                            heading: 'মামলার সারসংক্ষেপ ও অগ্রগতি রিপোর্ট',
+                            lines: [
+                              searchedCase.incidentDescription ||
+                                'ফাউন্ডেশনের লিগ্যাল এইড প্যানেল আইনজীবী কর্তৃক আইনি পর্যালোচনা ও সংশ্লিষ্ট আদালতে প্রতিনিধিত্ব চলমান রয়েছে।',
+                            ],
+                          },
+                        ],
+                      })
+                    );
+                  }}
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-700 bg-neutral-100 hover:bg-neutral-200 px-3.5 py-2 rounded-lg border border-neutral-300 self-start sm:self-auto cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
-                  <span>কেস রসিদ প্রিন্ট করুন</span>
+                  <span>কেস রসিদ প্রিন্ট / PDF</span>
                 </button>
               </div>
 

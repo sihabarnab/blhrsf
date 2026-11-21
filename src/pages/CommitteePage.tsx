@@ -22,6 +22,7 @@ import { Language, CommitteeCategory, CommitteeMember } from '../types';
 import { centralCommitteeMembers } from '../data/committee';
 import { translations } from '../data/translations';
 import { OfficialLogo } from '../components/OfficialLogo';
+import { generateDocumentPdf, triggerPrintWithPdfFallback } from '../utils/pdfHelpers';
 
 interface CommitteePageProps {
   language: Language;
@@ -111,7 +112,26 @@ export const CommitteePage: React.FC<CommitteePageProps> = ({
   };
 
   const handlePrint = () => {
-    window.print();
+    triggerPrintWithPdfFallback(() =>
+      generateDocumentPdf({
+        fileName: 'BLHRSF-Executive-Committee-Roster.pdf',
+        headerSubtitle: 'Official Central Executive Committee & Legal Aid Panel Roster',
+        title: language === 'bn' ? 'কেন্দ্রীয় কার্যনির্বাহী পরিষদ ও লিগ্যাল এইড প্যানেল রোস্টার' : 'Central Executive Committee Roster',
+        metaRows: [
+          [language === 'bn' ? 'মোট সক্রিয় সদস্য:' : 'Active Officials:', String(effectiveMembers.length)],
+          [language === 'bn' ? 'অফিসিয়াল পোর্টাল:' : 'Registry:', 'https://blhrsf.bd'],
+        ],
+        sections: [
+          {
+            heading: language === 'bn' ? 'কার্যনির্বাহী সদস্যবৃন্দের তালিকা' : 'Council Roster',
+            lines: effectiveMembers.map(
+              (m) =>
+                `#${m.rank.toString().padStart(2, '0')} | ${m.memberCode || `BLHRSF-CEC-${m.rank.toString().padStart(3, '0')}`} — ${m.name[language]} (${m.designation[language]})`
+            ),
+          },
+        ],
+      })
+    );
   };
 
   return (

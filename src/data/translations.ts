@@ -197,7 +197,7 @@ export const translations = {
     footer: {
       aboutText: 'বাংলাদেশ লিগ্যাল এইড অ্যান্ড হিউম্যান রাইটস সার্ভিসেস ফাউন্ডেশন (BLHRSF) দেশের নিপীড়িত, অসহায় ও প্রান্তিক জনগোষ্ঠীর আইনি অধিকার প্রতিষ্ঠা এবং মানবাধিকার সুরক্ষায় নিবেদিত একটি অরাজনৈতিক, নিরপেক্ষ ও স্বেচ্ছাসেবী আইন সহায়তা সংস্থা।',
       regInfo: 'গণপ্রজাতন্ত্রী বাংলাদেশ সরকারের সংশ্লিষ্ট কর্তৃপক্ষ কর্তৃক নিবন্ধিত ও অনুমোদিত।',
-      headOffice: 'প্রধান কার্যালয়: ১৪ কোর্ট হাউজ স্ট্রীট, ৩য় তলা, রুম নাম্বার: ৩০৪, কোতোয়ালি, জজ কোর্ট, ঢাকা।',
+      headOffice: 'প্রধান কার্যালয়: ১৪ কোর্ট হাউজ স্ট্রীট, জাওয়াহের কমপ্লেক্স, ৩য় তলা, রুম নাম্বার: ৩০৪, কোতোয়ালি, জজ কোর্ট, ঢাকা।',
       phone: 'হেল্পলাইন: +৮৮০১৬৭৬৬৭৭৩৮৯, +৮৮০১৯১২৫৪৯৬৮৩',
       email: 'ইমেইল: info@blhrsf.bd',
       quickLinks: 'দ্রুত লিংক',
@@ -411,7 +411,7 @@ export const translations = {
     footer: {
       aboutText: 'Bangladesh Legal & Human Rights Services Foundation (BLHRSF) is an independent, non-partisan national legal defense and human rights monitoring organization committed to safeguarding constitutional freedoms and ensuring equal justice for marginalized citizens.',
       regInfo: 'Registered and authorized under the relevant laws of the Government of the People’s Republic of Bangladesh.',
-      headOffice: 'Headquarters: 14 Court House Street (3rd Floor), Room No: 304, Kotwali, Judge Court, Dhaka.',
+      headOffice: 'Headquarters: 14 Court House Street, Jawaher Complex (3rd Floor), Room No: 304, Kotwali, Judge Court, Dhaka.',
       phone: 'Helpline: +880 1676-677389, +880 1912-549683',
       email: 'Email: info@blhrsf.bd',
       quickLinks: 'Quick Links',

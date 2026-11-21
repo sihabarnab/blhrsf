@@ -186,12 +186,16 @@ export const AnimatedHeroSection: React.FC<AnimatedHeroSectionProps> = ({
               {/* Official BLHRSF Logo Container */}
               <div className="relative z-10 w-full h-full flex items-center justify-center">
                 <img
-                  src="/logo.png"
+                  src="/assets/aistudio/logo_2df543a2.png"
                   alt="BLHRSF Official Insignia & Logo"
                   referrerPolicy="no-referrer"
                   className="w-full max-w-[280px] sm:max-w-[350px] md:max-w-[390px] h-auto object-contain filter drop-shadow-[0_0_40px_rgba(6,182,212,0.65)] hover:scale-105 transition-transform duration-700 select-none rounded-full"
                   onError={(e) => {
-                    (e.target as HTMLImageElement).src = '/src/assets/images/blhrsf_logo_1788363867035.jpg';
+                    const img = e.target as HTMLImageElement;
+                    if (!img.dataset.fallbackApplied) {
+                      img.dataset.fallbackApplied = '1';
+                      img.src = '/logo.png';
+                    }
                   }}
                 />
 
@@ -305,11 +309,7 @@ export const AnimatedHeroSection: React.FC<AnimatedHeroSectionProps> = ({
         
         {/* Subtle dot pattern background */}
         <div 
-          className="absolute inset-0 opacity-40 pointer-events-none"
-          style={{
-            backgroundImage: 'radial-gradient(#94a3b8 1px, transparent 1px)',
-            backgroundSize: '20px 20px'
-          }}
+          className="absolute inset-0 opacity-40 pointer-events-none bg-[radial-gradient(#94a3b8_1px,transparent_1px)] [background-size:20px_20px]"
         />
 
         <div className="relative max-w-4xl mx-auto text-center space-y-6">

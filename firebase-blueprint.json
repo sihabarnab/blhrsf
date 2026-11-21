@@ -172,11 +172,11 @@
         "id": {
           "type": "string",
           "description": "Member identifier, e.g. cm-1",
-          "maxLength": 32
+          "maxLength": 64
         },
         "rank": {
           "type": "number",
-          "description": "Hierarchy ranking index (1 to 27)"
+          "description": "Hierarchy ranking index"
         },
         "nameBn": {
           "type": "string",
@@ -201,12 +201,17 @@
         "memberCode": {
           "type": "string",
           "description": "Accreditation ID code, e.g. BLHRSF-CEC-001",
-          "maxLength": 32
+          "maxLength": 64
         },
         "status": {
           "type": "string",
           "description": "Membership standing status",
-          "enum": ["active", "honorary", "leave"]
+          "enum": ["active", "honorary", "leave", "removed", "inactive"]
+        },
+        "category": {
+          "type": "string",
+          "description": "Committee category",
+          "maxLength": 64
         },
         "mobile": {
           "type": "string",
@@ -217,6 +222,21 @@
           "type": "string",
           "description": "Official contact email",
           "maxLength": 100
+        },
+        "avatarUrl": {
+          "type": "string",
+          "description": "Profile image URL or compressed base64 data URL (<= 100 KB)",
+          "maxLength": 105000
+        },
+        "location": {
+          "type": "string",
+          "description": "Operational city or court location",
+          "maxLength": 150
+        },
+        "removedAt": {
+          "type": "string",
+          "description": "ISO timestamp if member was removed from active roster",
+          "maxLength": 40
         }
       },
       "required": [
@@ -245,6 +265,11 @@
           "description": "Donor contact phone number",
           "maxLength": 20
         },
+        "email": {
+          "type": "string",
+          "description": "Donor contact email address",
+          "maxLength": 100
+        },
         "amount": {
           "type": "number",
           "description": "Donated amount in BDT"
@@ -262,7 +287,7 @@
         "purpose": {
           "type": "string",
           "description": "Designated cause or general legal aid fund",
-          "maxLength": 100
+          "maxLength": 150
         },
         "createdAt": {
           "type": "string",
@@ -341,6 +366,11 @@
           "description": "Reason for wanting to join BLHRSF",
           "maxLength": 3000
         },
+        "avatarUrl": {
+          "type": "string",
+          "description": "Compressed applicant profile image data URL (<= 100 KB)",
+          "maxLength": 105000
+        },
         "status": {
           "type": "string",
           "description": "Approval workflow status",
@@ -349,6 +379,20 @@
         "submittedAt": {
           "type": "string",
           "description": "ISO timestamp of application submission"
+        },
+        "approvedAt": {
+          "type": "string",
+          "description": "ISO timestamp of approval by admin"
+        },
+        "assignedMemberCode": {
+          "type": "string",
+          "description": "Assigned official member code",
+          "maxLength": 64
+        },
+        "assignedDesignation": {
+          "type": "string",
+          "description": "Assigned committee designation",
+          "maxLength": 150
         }
       },
       "required": [
@@ -364,6 +408,113 @@
         "status",
         "submittedAt"
       ]
+    },
+    "ContactMessage": {
+      "title": "Contact Message",
+      "description": "Public inquiry or urgent communication submitted from the Contact Secretariat page.",
+      "type": "object",
+      "properties": {
+        "fullName": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "district": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 5000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Unread", "Read", "Responded"]
+        },
+        "submittedAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": ["fullName", "phone", "district", "subject", "message", "status", "submittedAt"]
+    },
+    "PetitionSignature": {
+      "title": "Petition Signature",
+      "description": "Citizen endorsement record for an active BLHRSF urgent appeal petition.",
+      "type": "object",
+      "properties": {
+        "petitionId": {
+          "type": "string",
+          "enum": ["pet-1", "pet-2", "pet-3", "pet-4"]
+        },
+        "signerName": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "signerEmail": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "district": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "signedAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": ["petitionId", "signerName", "signerEmail", "signedAt"]
+    },
+    "PetitionStat": {
+      "title": "Petition Stat",
+      "description": "Aggregate public signature counter for an urgent appeal petition without PII.",
+      "type": "object",
+      "properties": {
+        "petitionId": {
+          "type": "string",
+          "enum": ["pet-1", "pet-2", "pet-3", "pet-4"]
+        },
+        "count": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": ["petitionId", "count", "updatedAt"]
+    },
+    "NewsletterSubscriber": {
+      "title": "Newsletter Subscriber",
+      "description": "Email subscriber for BLHRSF monthly legal and human rights bulletins.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "subscribedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "source": {
+          "type": "string",
+          "maxLength": 50
+        }
+      },
+      "required": ["email", "subscribedAt"]
     }
   },
   "firestore": {
@@ -396,6 +547,30 @@
         "$ref": "#/entities/DonationRecord"
       },
       "description": "Charitable contributions to legal defense and prisoner rights funds."
+    },
+    "/contactMessages/{messageId}": {
+      "schema": {
+        "$ref": "#/entities/ContactMessage"
+      },
+      "description": "Contact Secretariat inquiries."
+    },
+    "/petitionSignatures/{signatureId}": {
+      "schema": {
+        "$ref": "#/entities/PetitionSignature"
+      },
+      "description": "Private signer PII records for urgent appeal petitions."
+    },
+    "/petitionStats/{petitionId}": {
+      "schema": {
+        "$ref": "#/entities/PetitionStat"
+      },
+      "description": "Public aggregate signature counts for urgent appeal petitions."
+    },
+    "/newsletterSubscribers/{subscriberId}": {
+      "schema": {
+        "$ref": "#/entities/NewsletterSubscriber"
+      },
+      "description": "Newsletter subscription records."
     }
   }
 }

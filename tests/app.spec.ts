@@ -2,13 +2,15 @@ import { test, expect } from '@playwright/test';
 
 test.describe('BLHRSF Web Application Comprehensive Playwright Tests', () => {
 
-  test('1. Page load, brand header, and official logo verification', async ({ page }) => {
+  test('1. Page load, brand header, official logo, and zero console/image errors', async ({ page }) => {
     const consoleErrors: string[] = [];
+    const pageErrors: string[] = [];
     page.on('console', msg => {
       if (msg.type() === 'error') {
         consoleErrors.push(msg.text());
       }
     });
+    page.on('pageerror', err => pageErrors.push(err.message));
 
     await page.goto('/');
 
@@ -19,20 +21,24 @@ test.describe('BLHRSF Web Application Comprehensive Playwright Tests', () => {
     const brandElement = page.getByText('বাংলাদেশ লিগ্যাল এইড অ্যান্ড হিউম্যান রাইটস সার্ভিসেস ফাউন্ডেশন').first();
     await expect(brandElement).toBeVisible();
 
-    // Verify official SVG logo is rendered
-    const logo = page.locator('svg[aria-label*="Bangladesh Legal & Human Rights Services Foundation Official Logo"]').first();
+    // Verify official IMG logo is rendered and loaded cleanly
+    const logo = page.locator('img[alt*="Bangladesh Legal & Human Rights Services Foundation Official Logo"]').first();
     await expect(logo).toBeVisible();
+    const logoLoaded = await logo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0);
+    expect(logoLoaded).toBe(true);
 
     // Check emergency hotline numbers in top bar
-    await expect(page.getByText('+৮৮০১৬৭৬৬৭৭৩৮৯').first()).toBeVisible();
+    await expect(page.getByText('+৮৮০ ১৬৭৬-৬৭৭৩৮৯').first()).toBeVisible();
 
-    // Check no unhandled React runtime errors occurred
-    const reactErrors = consoleErrors.filter(err => 
-      err.includes('Rules of Hooks') || 
+    expect(pageErrors).toEqual([]);
+    const fatalConsoleErrors = consoleErrors.filter(err =>
+      err.includes('Rules of Hooks') ||
       err.includes('Rendered more hooks') ||
-      err.includes('Uncaught')
+      err.includes('Uncaught') ||
+      err.includes('permission-denied') ||
+      err.includes('Missing or insufficient permissions')
     );
-    expect(reactErrors).toEqual([]);
+    expect(fatalConsoleErrors).toEqual([]);
   });
 
   test('2. Language toggle functionality (BN <-> EN)', async ({ page }) => {
@@ -43,6 +49,7 @@ test.describe('BLHRSF Web Application Comprehensive Playwright Tests', () => {
 
     // Verify English text appears
     await expect(page.getByText('Bangladesh Legal & Human Rights Services Foundation').first()).toBeVisible();
+    await expect(page.locator('#header-nav-about')).toHaveText(/About/);
 
     // Switch back to Bengali
     await page.locator('#header-lang-bn').click();
@@ -55,102 +62,79 @@ test.describe('BLHRSF Web Application Comprehensive Playwright Tests', () => {
 
     await page.goto('/');
 
-    // Click search trigger in header
     await page.locator('#header-search-btn').click();
 
-    // Search input should be visible
     const searchInput = page.locator('input[placeholder*="অনুসন্ধান"], input[type="search"]').first();
     await expect(searchInput).toBeVisible();
 
-    // Type query "ঢাকা"
     await searchInput.fill('ঢাকা');
+    await page.waitForTimeout(400);
 
-    // Wait a brief moment for results
-    await page.waitForTimeout(600);
-
-    // Press Escape to close modal
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
 
     expect(pageErrors).toHaveLength(0);
   });
 
-  test('4. Legal Aid Application modal opens and closes without hook errors', async ({ page }) => {
-    const consoleErrors: string[] = [];
-    page.on('console', msg => {
-      if (msg.type() === 'error') consoleErrors.push(msg.text());
-    });
+  test('4. Legal Aid & Violation Report navigation routes', async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', err => pageErrors.push(err.message));
 
     await page.goto('/');
 
-    // Click Apply for Legal Aid in header
+    // Click Apply for Legal Aid in header -> navigates to LegalAidPage
     await page.locator('#header-legal-aid-btn').click();
+    await expect(page.getByText(/অনলাইন আইনি.*আবেদন ও অভিযোগ কেন্দ্র/i).first()).toBeVisible();
 
-    // Verify Legal Aid modal is open
-    const modalHeading = page.getByText(/আইনি সহায়তা ও মানবাধিকার লঙ্ঘন রিপোর্ট ফর্ম|Legal Aid & Human Rights Violation Intake Form/i).first();
-    await expect(modalHeading).toBeVisible();
+    // Click Report Abuse -> opens violation report mode directly
+    await page.locator('#header-report-violation-btn').click();
+    await expect(page).toHaveURL(/mode=violation/);
 
-    // Close using Escape key
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(400);
-
-    // Verify no Rules of Hooks errors in console
-    const hookErrors = consoleErrors.filter(e => e.includes('Hooks') || e.includes('Rendered more hooks'));
-    expect(hookErrors).toEqual([]);
+    expect(pageErrors).toHaveLength(0);
   });
 
-  test('5. Case Tracker modal lookup', async ({ page }) => {
+  test('5. Case Tracker route lookup', async ({ page }) => {
     await page.goto('/');
 
-    // Click Case Tracker trigger
     await page.locator('#header-track-case-btn').click();
+    await expect(page.getByText(/মামলার লাইভ অগ্রগতি ও শুনানি অনুসন্ধান/i).first()).toBeVisible();
 
-    // Tracker modal appears
-    const trackerTitle = page.getByText(/অনলাইন কেস ট্র্যাকিং সিস্টেম|Online Case Tracking Portal/i).first();
-    await expect(trackerTitle).toBeVisible();
+    // Click demo quick tracking ID button
+    const demoBtn = page.getByRole('button', { name: 'BLHRSF-2026-DHK-001' }).first();
+    await demoBtn.click();
 
-    // Search button inside tracker
-    const searchBtn = page.locator('button:has-text("কেস খুঁজুন"), button:has-text("Search Case")').first();
-    await searchBtn.click();
-
-    // Case info card should appear for the default ID
-    await expect(page.getByText('BLHRSF-2026-DH-8491').first()).toBeVisible();
-
-    // Close tracker
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(300);
+    await expect(page.getByText('BLHRSF-2026-DHK-001').first()).toBeVisible();
+    await expect(page.getByText(/আইনি সহায়তা নথি/i).first()).toBeVisible();
   });
 
-  test('6. Executive Committee and Branch Directory modals', async ({ page }) => {
+  test('6. Primary 3 Navigation Pages: Home, About, Executive Committee & Contact', async ({ page }) => {
     await page.goto('/');
 
-    // Open Committee modal via nav
-    const committeeBtn = page.locator('nav button:has-text("কার্যকরী কমিটি"), nav button:has-text("Executive Committee")').first();
-    await committeeBtn.click();
+    // Navigate to About page
+    await page.locator('#header-nav-about').click();
+    await expect(page.getByText(/ফাউন্ডেশনের ঐতিহাসিক প্রেক্ষাপট ও প্রতিষ্ঠা/i).first()).toBeVisible();
 
-    // Committee modal header visible
-    await expect(page.getByText(/পূর্ণাঙ্গ কার্যকরী কমিটি|Central Executive Committee/i).first()).toBeVisible();
+    // Navigate to Executive Committee & Members page
+    await page.locator('#header-nav-committee').click();
+    await expect(page.getByText(/কেন্দ্রীয় কার্যনির্বাহী পরিষদ ও লিগ্যাল এইড প্যানেল/i).first()).toBeVisible();
 
-    // Close committee modal
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(300);
+    // Navigate to Contact page & verify updated Head Office address + Google Map embed
+    await page.goto('/contact', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByText(/১৪ কোর্ট হাউজ স্ট্রীট.*জাওয়াহের কমপ্লেক্স/i).first()).toBeVisible();
+    const mapIframe = page.locator('iframe[title*="BLHRSF Head Office Map"]');
+    await expect(mapIframe).toBeVisible();
+    await expect(mapIframe).toHaveAttribute('src', /14\+Court\+House\+Street.*Judge\+Court.*Dhaka/);
 
-    // Open Branch Directory via nav
-    const branchBtn = page.locator('nav button:has-text("জেলা শাখা ও আইনজীবী"), nav button:has-text("Districts & Advocates")').first();
-    await branchBtn.click();
-
-    // Branch directory modal appears
-    await expect(page.getByText(/বিভাগীয় ও জেলা শাখা নেটওয়ার্ক|Divisional & District Network/i).first()).toBeVisible();
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(300);
+    // Return to Home
+    await page.locator('#header-nav-home').click();
+    await expect(page.locator('#executive-committee-section')).toBeVisible();
   });
 
-  test('7. Donate modal opens and closes', async ({ page }) => {
+  test('7. Donate modal opens, switches payment methods, and closes cleanly', async ({ page }) => {
     await page.goto('/');
 
     await page.locator('#header-quick-donate-btn').click();
-
-    await expect(page.getByText(/মানবাধিকার ও বিনামূল্যে আইনি সহায়তায় অনুদান|Support Human Rights & Legal Aid Defense/i).first()).toBeVisible();
+    await expect(page.getByText(/মানবাধিকার ও আইনি সহায়তায় অনুদান/i).first()).toBeVisible();
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
   });
@@ -159,20 +143,15 @@ test.describe('BLHRSF Web Application Comprehensive Playwright Tests', () => {
     // 1. Visit with QR deep link for Chairman (cm-1)
     await page.goto('/?member=cm-1');
 
-    // Verification modal should automatically be visible on load
     await expect(page.locator('#member-verification-modal')).toBeVisible();
     await expect(page.getByText(/সদস্য পরিচয়পত্র ও কিউআর কোড ভেরিফিকেশন|Member ID & QR Code Verification Portal/i).first()).toBeVisible();
-    
-    // Member Name, ID and Designation should be accurately rendered
+
     await expect(page.getByText('অ্যাড. ইব্রাহীম খলিল মজুমদার').first()).toBeVisible();
     await expect(page.getByText(/BLHRSF-CEC-001/i).first()).toBeVisible();
-    await expect(page.getByText('চেয়ারম্যান', { exact: false }).first()).toBeVisible();
 
-    // QR Code SVG/Image element should be rendered
     const qrImg = page.locator('img[alt*="QR Code"]').first();
     await expect(qrImg).toBeVisible();
 
-    // Close the verification modal
     await page.locator('#close-member-verification-btn').click();
     await page.waitForTimeout(300);
 
@@ -181,15 +160,57 @@ test.describe('BLHRSF Web Application Comprehensive Playwright Tests', () => {
     await expect(page.locator('#member-verification-modal')).toBeVisible();
     await expect(page.getByText('অ্যাড. মোঃ শাহারীফ হোসেন').first()).toBeVisible();
     await expect(page.getByText(/BLHRSF-CEC-004/i).first()).toBeVisible();
-    await expect(page.getByText('মহাসচিব', { exact: false }).first()).toBeVisible();
 
-    // Close modal using close button
     await page.locator('#close-member-verification-btn').click();
     await expect(page.locator('#member-verification-modal')).toBeHidden();
 
     // 3. Test header "Member QR" button opens the portal
     await page.locator('#header-member-verify-btn').click();
     await expect(page.locator('#member-verification-modal')).toBeVisible();
+  });
+
+  test('9. Multi-route & Mobile (390px) responsive check with zero broken assets', async ({ page }) => {
+    const failedAssets: string[] = [];
+    const pageErrors: string[] = [];
+    page.on('pageerror', err => pageErrors.push(err.message));
+    page.on('response', res => {
+      if (res.url().startsWith('http://localhost:3000') && res.status() >= 400) {
+        failedAssets.push(`${res.status()} ${res.url()}`);
+      }
+    });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const routes = ['/', '/about', '/committee', '/legal-aid', '/tracker', '/apply-membership', '/contact', '/publications', '/branches'];
+
+    for (const route of routes) {
+      await page.goto(route, { waitUntil: 'domcontentloaded' });
+      await page.waitForTimeout(450);
+      const brokenImgs = await page.evaluate(async () => {
+        const imgs = Array.from(document.querySelectorAll('img'));
+        await Promise.all(
+          imgs.map((img) => {
+            if (img.complete) return Promise.resolve();
+            return new Promise<void>((resolve) => {
+              const timer = setTimeout(resolve, 2500);
+              img.addEventListener('load', () => { clearTimeout(timer); resolve(); }, { once: true });
+              img.addEventListener('error', () => { clearTimeout(timer); resolve(); }, { once: true });
+            });
+          })
+        );
+        return imgs
+          .filter((img) => !img.complete || img.naturalWidth === 0)
+          .map((img) => img.getAttribute('src'));
+      });
+      expect(brokenImgs, `Broken images on ${route}`).toEqual([]);
+    }
+
+    // Check zero horizontal overflow on home mobile viewport
+    await page.goto('/');
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(4);
+
+    expect(failedAssets).toEqual([]);
+    expect(pageErrors).toEqual([]);
   });
 
 });

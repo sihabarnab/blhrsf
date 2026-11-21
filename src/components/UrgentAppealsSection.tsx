@@ -1,36 +1,68 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Petition, Language } from '../types';
 import { samplePetitions } from '../data/petitions';
 import { translations } from '../data/translations';
-import { AlertCircle, PenTool, CheckCircle2, Share2, Users, ArrowRight } from 'lucide-react';
+import { fetchPetitionStatsFromFirebase, signPetitionInFirebase } from '../lib/firebase';
+import { AlertCircle, PenTool, CheckCircle2, Users } from 'lucide-react';
 
 interface UrgentAppealsSectionProps {
   language: Language;
 }
 
 export const UrgentAppealsSection: React.FC<UrgentAppealsSectionProps> = ({ language }) => {
-  const [petitions, setPetitions] = useState<Petition[]>(samplePetitions);
+  const [petitions] = useState<Petition[]>(samplePetitions);
+  const [extraCounts, setExtraCounts] = useState<Record<string, number>>({});
   const [signingPetitionId, setSigningPetitionId] = useState<string | null>(null);
   const [signerName, setSignerName] = useState('');
   const [signerEmail, setSignerEmail] = useState('');
   const [signerDistrict, setSignerDistrict] = useState('Dhaka');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [signError, setSignError] = useState<string | null>(null);
   const [signedSuccessId, setSignedSuccessId] = useState<string | null>(null);
   const t = translations[language];
 
-  const handleSign = (e: React.FormEvent, petitionId: string) => {
-    e.preventDefault();
-    if (!signerName || !signerEmail) return;
-
-    setPetitions(prev => prev.map(p => {
-      if (p.id === petitionId) {
-        return {
-          ...p,
-          currentSignatures: p.currentSignatures + 1
-        };
+  useEffect(() => {
+    let mounted = true;
+    fetchPetitionStatsFromFirebase().then((stats) => {
+      if (mounted && stats) {
+        setExtraCounts(stats);
       }
-      return p;
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const handleSign = async (e: React.FormEvent, petitionId: string) => {
+    e.preventDefault();
+    if (!signerName.trim() || !signerEmail.trim() || isSubmitting) return;
+
+    setIsSubmitting(true);
+    setSignError(null);
+
+    const res = await signPetitionInFirebase({
+      petitionId,
+      signerName: signerName.trim(),
+      signerEmail: signerEmail.trim(),
+      district: signerDistrict,
+    });
+
+    if (!res.success) {
+      setIsSubmitting(false);
+      setSignError(
+        language === 'bn'
+          ? 'দুঃখিত, স্বাক্ষর সংরক্ষণ করা যায়নি। অনুগ্রহ করে পুনরায় চেষ্টা করুন।'
+          : 'Could not save your signature right now. Please try again.'
+      );
+      return;
+    }
+
+    setExtraCounts((prev) => ({
+      ...prev,
+      [petitionId]: typeof res.newExtraCount === 'number' ? res.newExtraCount : (prev[petitionId] || 0) + 1,
     }));
 
+    setIsSubmitting(false);
     setSignedSuccessId(petitionId);
     setTimeout(() => {
       setSigningPetitionId(null);
@@ -42,7 +74,7 @@ export const UrgentAppealsSection: React.FC<UrgentAppealsSectionProps> = ({ lang
 
   const toBnNum = (n: number) => {
     const bnDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
-    return n.toLocaleString('en-US').replace(/\d/g, d => bnDigits[parseInt(d)]);
+    return n.toLocaleString('en-US').replace(/\d/g, (d) => bnDigits[parseInt(d, 10)]);
   };
 
   const formatDeadline = (dl: string) => {
@@ -60,7 +92,7 @@ export const UrgentAppealsSection: React.FC<UrgentAppealsSectionProps> = ({ lang
         .replace('January', 'জানুয়ারি')
         .replace('February', 'ফেব্রুয়ারি')
         .replace('March', 'মার্চ')
-        .replace(/\d/g, d => ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'][parseInt(d)]);
+        .replace(/\d/g, (d) => ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'][parseInt(d, 10)]);
     }
     return dl;
   };
@@ -85,12 +117,13 @@ export const UrgentAppealsSection: React.FC<UrgentAppealsSectionProps> = ({ lang
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           {petitions.map((pet) => {
-            const percentage = Math.min(100, Math.round((pet.currentSignatures / pet.goalSignatures) * 100));
+            const totalSignatures = pet.currentSignatures + (extraCounts[pet.id] || 0);
+            const percentage = Math.min(100, Math.round((totalSignatures / pet.goalSignatures) * 100));
             const isSigning = signingPetitionId === pet.id;
             const isSigned = signedSuccessId === pet.id;
 
             return (
-              <div 
+              <div
                 key={pet.id}
                 className="bg-neutral-50 rounded-xl p-6 border border-neutral-200 shadow-2xs hover:shadow-md transition-shadow flex flex-col justify-between space-y-6"
               >
@@ -131,18 +164,18 @@ export const UrgentAppealsSection: React.FC<UrgentAppealsSectionProps> = ({ lang
                     <div className="flex items-center justify-between text-xs font-semibold">
                       <span className="text-neutral-900 flex items-center gap-1 font-mono">
                         <Users className="w-3.5 h-3.5 text-[#c8102e]" />
-                        {language === 'bn' ? toBnNum(pet.currentSignatures) : pet.currentSignatures.toLocaleString()} {language === 'bn' ? 'জন নাগরিক স্বাক্ষর করেছেন' : 'signatures gathered'}
+                        {language === 'bn' ? toBnNum(totalSignatures) : totalSignatures.toLocaleString()} {language === 'bn' ? 'জন নাগরিক স্বাক্ষর করেছেন' : 'signatures gathered'}
                       </span>
                       <span className="text-neutral-500 text-[11px] font-mono">
                         {language === 'bn' ? 'লক্ষ্য:' : 'Goal:'} {language === 'bn' ? toBnNum(pet.goalSignatures) : pet.goalSignatures.toLocaleString()} ({language === 'bn' ? toBnNum(percentage) : percentage}%)
                       </span>
                     </div>
-                    <div className="w-full h-2.5 bg-neutral-200 rounded-full overflow-hidden">
-                      <div 
-                        className="h-full bg-gradient-to-r from-[#c8102e] to-rose-500 rounded-full transition-all duration-500"
-                        style={{ width: `${percentage}%` }}
-                      ></div>
-                    </div>
+                    <progress
+                      value={percentage}
+                      max={100}
+                      aria-label={pet.title[language]}
+                      className="w-full h-2.5 rounded-full overflow-hidden accent-[#c8102e] bg-neutral-200 block [&::-webkit-progress-bar]:bg-neutral-200 [&::-webkit-progress-value]:bg-[#c8102e] [&::-moz-progress-bar]:bg-[#c8102e]"
+                    />
                   </div>
                 </div>
 
@@ -157,17 +190,20 @@ export const UrgentAppealsSection: React.FC<UrgentAppealsSectionProps> = ({ lang
                     <form onSubmit={(e) => handleSign(e, pet.id)} className="space-y-3 bg-white p-4 rounded-lg border border-neutral-200">
                       <div className="text-xs font-bold text-neutral-900 flex items-center justify-between">
                         <span>{language === 'bn' ? 'আবেদনে আপনার নাম যুক্ত করুন' : 'Sign the Petition'}</span>
-                        <button 
-                          type="button" 
-                          onClick={() => setSigningPetitionId(null)}
-                          className="text-neutral-400 hover:text-neutral-700 text-xs"
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSigningPetitionId(null);
+                            setSignError(null);
+                          }}
+                          className="text-neutral-400 hover:text-neutral-700 text-xs cursor-pointer"
                         >
                           ✕
                         </button>
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <input 
+                        <input
                           type="text"
                           required
                           placeholder={language === 'bn' ? 'আপনার পূর্ণ নাম *' : 'Your Full Name *'}
@@ -175,7 +211,7 @@ export const UrgentAppealsSection: React.FC<UrgentAppealsSectionProps> = ({ lang
                           onChange={(e) => setSignerName(e.target.value)}
                           className="text-xs p-2 border border-neutral-300 rounded focus:outline-none focus:border-[#c8102e]"
                         />
-                        <input 
+                        <input
                           type="email"
                           required
                           placeholder={language === 'bn' ? 'ইমেইল অ্যাড্রেস *' : 'Your Email *'}
@@ -184,6 +220,12 @@ export const UrgentAppealsSection: React.FC<UrgentAppealsSectionProps> = ({ lang
                           className="text-xs p-2 border border-neutral-300 rounded focus:outline-none focus:border-[#c8102e]"
                         />
                       </div>
+
+                      {signError && (
+                        <div className="text-[11px] font-semibold text-red-700 bg-red-50 border border-red-200 rounded p-2">
+                          {signError}
+                        </div>
+                      )}
 
                       <div className="flex items-center justify-between gap-2">
                         <select
@@ -203,15 +245,21 @@ export const UrgentAppealsSection: React.FC<UrgentAppealsSectionProps> = ({ lang
 
                         <button
                           type="submit"
-                          className="bg-[#c8102e] hover:bg-[#a50d24] text-white text-xs font-bold px-4 py-2 rounded transition-colors"
+                          disabled={isSubmitting}
+                          className="bg-[#c8102e] hover:bg-[#a50d24] text-white text-xs font-bold px-4 py-2 rounded transition-colors cursor-pointer disabled:opacity-60"
                         >
-                          {language === 'bn' ? 'এখনই স্বাক্ষর করুন' : 'Confirm Signature'}
+                          {isSubmitting
+                            ? (language === 'bn' ? 'সংরক্ষণ হচ্ছে...' : 'Saving...')
+                            : (language === 'bn' ? 'এখনই স্বাক্ষর করুন' : 'Confirm Signature')}
                         </button>
                       </div>
                     </form>
                   ) : (
                     <button
-                      onClick={() => setSigningPetitionId(pet.id)}
+                      onClick={() => {
+                        setSignError(null);
+                        setSigningPetitionId(pet.id);
+                      }}
                       className="w-full bg-[#c8102e] hover:bg-[#a50d24] text-white text-xs font-bold py-2.5 px-4 rounded-lg flex items-center justify-center gap-2 transition-colors shadow-sm cursor-pointer"
                     >
                       <PenTool className="w-4 h-4" />
