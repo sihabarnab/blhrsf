@@ -1,0 +1,162 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny all unmapped collections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Bootstrapped Admin check incorporating the primary developer/admin email
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.keys().hasAll(['email']) && request.auth.token.email.lower() == 'sihabarnab123@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // 1. Legal Aid Applications Collection (Citizen Applications)
+    match /legalAidApplications/{applicationId} {
+      function isValidApplication(data) {
+        return data.keys().hasAll([
+          'trackingNumber', 'fullName', 'fatherOrHusbandName',
+          'nidOrBirthReg', 'phone', 'division', 'district', 'upazila',
+          'caseCategory', 'briefDescription', 'status', 'createdAt'
+        ]) &&
+        data.trackingNumber is string && data.trackingNumber.size() >= 5 && data.trackingNumber.size() <= 64 &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 150 &&
+        data.fatherOrHusbandName is string && data.fatherOrHusbandName.size() <= 150 &&
+        data.nidOrBirthReg is string && data.nidOrBirthReg.size() >= 5 && data.nidOrBirthReg.size() <= 30 &&
+        data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 20 &&
+        data.division is string && data.division.size() <= 50 &&
+        data.district is string && data.district.size() <= 50 &&
+        data.upazila is string && data.upazila.size() <= 50 &&
+        data.caseCategory is string && data.caseCategory.size() <= 100 &&
+        data.briefDescription is string && data.briefDescription.size() <= 5000 &&
+        data.status in ['submitted', 'under_review', 'assigned', 'in_court', 'resolved', 'rejected'] &&
+        data.createdAt is string && data.createdAt.size() <= 40;
+      }
+
+      // Allow public creation of legal aid applications with validation
+      allow create: if isValidId(applicationId) && isValidApplication(incoming());
+
+      // Read access for review and administration
+      allow get: if isValidId(applicationId);
+      allow list: if true;
+      allow update: if isValidId(applicationId) && isValidApplication(incoming());
+      allow delete: if isAdmin();
+    }
+
+    // 2. Public Case Tracking Records (No sensitive PII, search-friendly)
+    match /cases/{caseId} {
+      function isValidCase(data) {
+        return data.keys().hasAll(['trackingNumber', 'title', 'district', 'category', 'status', 'lastUpdated']) &&
+        data.trackingNumber is string && data.trackingNumber.size() >= 5 && data.trackingNumber.size() <= 64 &&
+        data.title is string && data.title.size() <= 250 &&
+        data.district is string && data.district.size() <= 50 &&
+        data.category is string && data.category.size() <= 100 &&
+        data.status in ['submitted', 'under_review', 'investigation', 'in_court', 'resolved', 'closed'] &&
+        data.lastUpdated is string && data.lastUpdated.size() <= 40;
+      }
+
+      // Public status lookup by tracking number
+      allow get: if isValidId(caseId);
+      allow list: if resource.data.status in ['submitted', 'under_review', 'investigation', 'in_court', 'resolved', 'closed'];
+
+      // Allow write when creating or updating a case
+      allow create: if isValidId(caseId) && isValidCase(incoming());
+      allow update: if isValidId(caseId) && isValidCase(incoming());
+      allow delete: if isAdmin();
+    }
+
+    // 3. Central & District Committee Member Directory & QR Verification
+    match /committeeMembers/{memberId} {
+      function isValidMember(data) {
+        return data.keys().hasAll([
+          'id', 'rank', 'nameBn', 'nameEn', 'designationBn', 'designationEn', 'memberCode', 'status'
+        ]) &&
+        data.id is string && data.id.size() <= 64 &&
+        data.rank is number &&
+        data.nameBn is string && data.nameBn.size() <= 150 &&
+        data.nameEn is string && data.nameEn.size() <= 150 &&
+        data.designationBn is string && data.designationBn.size() <= 150 &&
+        data.designationEn is string && data.designationEn.size() <= 150 &&
+        data.memberCode is string && data.memberCode.size() <= 64 &&
+        data.status in ['active', 'honorary', 'leave', 'removed', 'inactive'];
+      }
+
+      // Members are public for QR accreditation verification
+      allow get: if isValidId(memberId);
+      allow list: if true;
+      allow create, update: if isValidId(memberId) && isValidMember(incoming());
+      allow delete: if isValidId(memberId);
+    }
+
+    // 4. Membership Applications Collection (Citizen & Lawyer Panel Applications)
+    match /membershipApplications/{applicationId} {
+      function isValidMembershipApp(data) {
+        return data.keys().hasAll([
+          'applicationId', 'fullNameBn', 'fullNameEn', 'phone', 'nid',
+          'profession', 'membershipType', 'division', 'district', 'status', 'submittedAt'
+        ]) &&
+        data.applicationId is string && data.applicationId.size() <= 64 &&
+        data.fullNameBn is string && data.fullNameBn.size() <= 150 &&
+        data.fullNameEn is string && data.fullNameEn.size() <= 150 &&
+        data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 30 &&
+        data.nid is string && data.nid.size() >= 4 && data.nid.size() <= 30 &&
+        data.profession is string && data.profession.size() <= 100 &&
+        data.membershipType in ['central_committee', 'panel_lawyer', 'district_executive', 'general_member'] &&
+        data.division is string && data.division.size() <= 50 &&
+        data.district is string && data.district.size() <= 50 &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        data.submittedAt is string && data.submittedAt.size() <= 40;
+      }
+
+      allow create: if isValidId(applicationId) && isValidMembershipApp(incoming());
+      allow get: if isValidId(applicationId);
+      allow list: if true;
+      allow update: if isValidId(applicationId) && isValidMembershipApp(incoming());
+      allow delete: if isValidId(applicationId);
+    }
+
+    // 5. Charitable Donations Records
+    match /donations/{donationId} {
+      function isValidDonation(data) {
+        return data.keys().hasAll(['donorName', 'amount', 'paymentMethod', 'createdAt']) &&
+        data.donorName is string && data.donorName.size() <= 150 &&
+        data.amount is number && data.amount > 0 &&
+        data.paymentMethod is string && data.paymentMethod.size() <= 50 &&
+        data.createdAt is string && data.createdAt.size() <= 40;
+      }
+
+      allow create: if isValidId(donationId) && isValidDonation(incoming());
+      allow get: if isValidId(donationId);
+      allow list: if true;
+      allow update, delete: if isAdmin();
+    }
+
+    // 6. Admins collection for role checking
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isSignedIn() && request.auth.uid == adminId;
+      allow list: if false;
+      allow write: if false;
+    }
+  }
+}

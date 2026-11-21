@@ -1,0 +1,401 @@
+{
+  "entities": {
+    "LegalAidApplication": {
+      "title": "Legal Aid Application",
+      "description": "Represents an online legal aid assistance application submitted by a citizen.",
+      "type": "object",
+      "properties": {
+        "trackingNumber": {
+          "type": "string",
+          "description": "Unique official BLHRSF tracking identification string, e.g. BLHRSF-2026-8942",
+          "maxLength": 64
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Full name of the applicant",
+          "maxLength": 150
+        },
+        "fatherOrHusbandName": {
+          "type": "string",
+          "description": "Father or husband's name",
+          "maxLength": 150
+        },
+        "nidOrBirthReg": {
+          "type": "string",
+          "description": "NID or Birth Certificate number",
+          "maxLength": 30
+        },
+        "phone": {
+          "type": "string",
+          "description": "Contact mobile telephone number",
+          "maxLength": 20
+        },
+        "email": {
+          "type": "string",
+          "description": "Contact email address",
+          "maxLength": 100
+        },
+        "division": {
+          "type": "string",
+          "description": "Administrative division of Bangladesh",
+          "maxLength": 50
+        },
+        "district": {
+          "type": "string",
+          "description": "District name",
+          "maxLength": 50
+        },
+        "upazila": {
+          "type": "string",
+          "description": "Upazila or Thana name",
+          "maxLength": 50
+        },
+        "incidentDate": {
+          "type": "string",
+          "description": "Date or period when incident occurred",
+          "maxLength": 50
+        },
+        "caseCategory": {
+          "type": "string",
+          "description": "Legal aid issue category (e.g. land, domestic violence, human rights)",
+          "maxLength": 100
+        },
+        "briefDescription": {
+          "type": "string",
+          "description": "Brief description of the legal grievance",
+          "maxLength": 5000
+        },
+        "reliefSought": {
+          "type": "string",
+          "description": "Desired remedy or relief requested",
+          "maxLength": 2000
+        },
+        "monthlyIncome": {
+          "type": "string",
+          "description": "Monthly family income range",
+          "maxLength": 50
+        },
+        "status": {
+          "type": "string",
+          "description": "Current processing status of the application",
+          "enum": ["submitted", "under_review", "assigned", "in_court", "resolved", "rejected"]
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO timestamp when the application was submitted"
+        }
+      },
+      "required": [
+        "trackingNumber",
+        "fullName",
+        "fatherOrHusbandName",
+        "nidOrBirthReg",
+        "phone",
+        "division",
+        "district",
+        "upazila",
+        "caseCategory",
+        "briefDescription",
+        "status",
+        "createdAt"
+      ]
+    },
+    "CaseRecord": {
+      "title": "Case Record",
+      "description": "Public status tracking record for legal aid and human rights investigation cases.",
+      "type": "object",
+      "properties": {
+        "trackingNumber": {
+          "type": "string",
+          "description": "Unique official case tracking number",
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "description": "Title or subject of the case (bilingual)",
+          "maxLength": 250
+        },
+        "applicantName": {
+          "type": "string",
+          "description": "Name of the applicant or victim",
+          "maxLength": 150
+        },
+        "district": {
+          "type": "string",
+          "description": "District where incident took place",
+          "maxLength": 50
+        },
+        "category": {
+          "type": "string",
+          "description": "Classification category of the legal issue",
+          "maxLength": 100
+        },
+        "status": {
+          "type": "string",
+          "description": "Current resolution status",
+          "enum": ["submitted", "under_review", "investigation", "in_court", "resolved", "closed"]
+        },
+        "hearingDate": {
+          "type": "string",
+          "description": "Next scheduled review or court hearing date",
+          "maxLength": 50
+        },
+        "assignedLawyer": {
+          "type": "string",
+          "description": "Assigned Supreme Court / District Panel Lawyer",
+          "maxLength": 150
+        },
+        "summary": {
+          "type": "string",
+          "description": "Brief public summary of progress",
+          "maxLength": 1000
+        },
+        "lastUpdated": {
+          "type": "string",
+          "description": "ISO timestamp of the most recent progress update"
+        }
+      },
+      "required": [
+        "trackingNumber",
+        "title",
+        "district",
+        "category",
+        "status",
+        "lastUpdated"
+      ]
+    },
+    "CommitteeMember": {
+      "title": "Committee Member",
+      "description": "Official Central Executive Committee and District Leadership profile for QR accreditation.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Member identifier, e.g. cm-1",
+          "maxLength": 32
+        },
+        "rank": {
+          "type": "number",
+          "description": "Hierarchy ranking index (1 to 27)"
+        },
+        "nameBn": {
+          "type": "string",
+          "description": "Official name in Bengali",
+          "maxLength": 150
+        },
+        "nameEn": {
+          "type": "string",
+          "description": "Official name in English",
+          "maxLength": 150
+        },
+        "designationBn": {
+          "type": "string",
+          "description": "Designation in Bengali",
+          "maxLength": 150
+        },
+        "designationEn": {
+          "type": "string",
+          "description": "Designation in English",
+          "maxLength": 150
+        },
+        "memberCode": {
+          "type": "string",
+          "description": "Accreditation ID code, e.g. BLHRSF-CEC-001",
+          "maxLength": 32
+        },
+        "status": {
+          "type": "string",
+          "description": "Membership standing status",
+          "enum": ["active", "honorary", "leave"]
+        },
+        "mobile": {
+          "type": "string",
+          "description": "Official contact phone number",
+          "maxLength": 30
+        },
+        "email": {
+          "type": "string",
+          "description": "Official contact email",
+          "maxLength": 100
+        }
+      },
+      "required": [
+        "id",
+        "rank",
+        "nameBn",
+        "nameEn",
+        "designationBn",
+        "designationEn",
+        "memberCode",
+        "status"
+      ]
+    },
+    "DonationRecord": {
+      "title": "Donation Record",
+      "description": "Voluntary public and member donation contribution records.",
+      "type": "object",
+      "properties": {
+        "donorName": {
+          "type": "string",
+          "description": "Name of the donor or organization",
+          "maxLength": 150
+        },
+        "phone": {
+          "type": "string",
+          "description": "Donor contact phone number",
+          "maxLength": 20
+        },
+        "amount": {
+          "type": "number",
+          "description": "Donated amount in BDT"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "description": "Payment channel, e.g. bKash, Nagad, Bank Transfer",
+          "maxLength": 50
+        },
+        "transactionId": {
+          "type": "string",
+          "description": "TrxID or bank reference voucher",
+          "maxLength": 100
+        },
+        "purpose": {
+          "type": "string",
+          "description": "Designated cause or general legal aid fund",
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO timestamp of the transaction"
+        }
+      },
+      "required": [
+        "donorName",
+        "amount",
+        "paymentMethod",
+        "createdAt"
+      ]
+    },
+    "MembershipApplication": {
+      "title": "Membership Application",
+      "description": "Citizen and legal professional application to join Central Executive Committee or District Panel.",
+      "type": "object",
+      "properties": {
+        "applicationId": {
+          "type": "string",
+          "description": "Unique membership application identifier, e.g. MEM-2026-8941",
+          "maxLength": 64
+        },
+        "fullNameBn": {
+          "type": "string",
+          "description": "Full name in Bengali",
+          "maxLength": 150
+        },
+        "fullNameEn": {
+          "type": "string",
+          "description": "Full name in English",
+          "maxLength": 150
+        },
+        "phone": {
+          "type": "string",
+          "description": "Applicant mobile contact number",
+          "maxLength": 30
+        },
+        "email": {
+          "type": "string",
+          "description": "Applicant contact email address",
+          "maxLength": 100
+        },
+        "nid": {
+          "type": "string",
+          "description": "National ID or Passport number",
+          "maxLength": 30
+        },
+        "profession": {
+          "type": "string",
+          "description": "Occupation or professional title",
+          "maxLength": 100
+        },
+        "membershipType": {
+          "type": "string",
+          "description": "Requested membership tier or panel",
+          "enum": ["central_committee", "panel_lawyer", "district_executive", "general_member"]
+        },
+        "division": {
+          "type": "string",
+          "description": "Administrative division",
+          "maxLength": 50
+        },
+        "district": {
+          "type": "string",
+          "description": "Home or practice district",
+          "maxLength": 50
+        },
+        "experience": {
+          "type": "string",
+          "description": "Relevant legal, social, or human rights experience",
+          "maxLength": 3000
+        },
+        "motivation": {
+          "type": "string",
+          "description": "Reason for wanting to join BLHRSF",
+          "maxLength": 3000
+        },
+        "status": {
+          "type": "string",
+          "description": "Approval workflow status",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "submittedAt": {
+          "type": "string",
+          "description": "ISO timestamp of application submission"
+        }
+      },
+      "required": [
+        "applicationId",
+        "fullNameBn",
+        "fullNameEn",
+        "phone",
+        "nid",
+        "profession",
+        "membershipType",
+        "division",
+        "district",
+        "status",
+        "submittedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/legalAidApplications/{applicationId}": {
+      "schema": {
+        "$ref": "#/entities/LegalAidApplication"
+      },
+      "description": "Citizen online legal aid grievance applications."
+    },
+    "/cases/{caseId}": {
+      "schema": {
+        "$ref": "#/entities/CaseRecord"
+      },
+      "description": "Public 24/7 case tracking status records."
+    },
+    "/committeeMembers/{memberId}": {
+      "schema": {
+        "$ref": "#/entities/CommitteeMember"
+      },
+      "description": "Official leadership accreditation records for QR verification."
+    },
+    "/membershipApplications/{applicationId}": {
+      "schema": {
+        "$ref": "#/entities/MembershipApplication"
+      },
+      "description": "Applications submitted by citizens and advocates to join committees and panels."
+    },
+    "/donations/{donationId}": {
+      "schema": {
+        "$ref": "#/entities/DonationRecord"
+      },
+      "description": "Charitable contributions to legal defense and prisoner rights funds."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "BLHRSF - Bangladesh Legal & Human Rights Services Foundation",
+  "description": "Official human rights monitoring, legal aid defense, investigative reports, and justice advocacy portal for BLHRSF (blhrsf.bd), built with Human Rights Watch (HRW) editorial design standard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
