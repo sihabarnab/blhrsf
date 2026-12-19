@@ -207,6 +207,9 @@ export interface CommitteeMember {
   bloodGroup?: string;
   email?: string;
   location?: string;
+  division?: BangladeshDivision | string;
+  district?: string;
+  upazila?: string;
   isKeyLeader?: boolean;
   memberCode?: string;
   status?: 'active' | 'honorary' | 'leave' | 'removed' | 'inactive';
@@ -230,6 +233,7 @@ export interface MembershipApplication {
   membershipType: MembershipType;
   division: BangladeshDivision | string;
   district: string;
+  upazila?: string;
   experience?: string;
   motivation?: string;
   avatarUrl?: string;

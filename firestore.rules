@@ -143,7 +143,8 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'id', 'rank', 'nameBn', 'nameEn', 'designationBn', 'designationEn',
-          'memberCode', 'status', 'category', 'mobile', 'nid', 'bloodGroup', 'email', 'avatarUrl', 'location', 'removedAt'
+          'memberCode', 'status', 'category', 'mobile', 'nid', 'bloodGroup', 'email', 'avatarUrl',
+          'location', 'division', 'district', 'upazila', 'removedAt'
         ]) &&
         data.id is string && data.id.size() >= 1 && data.id.size() <= 64 &&
         data.rank is number && data.rank >= 1 && data.rank <= 9999 &&
@@ -160,6 +161,9 @@ service cloud.firestore {
         isOptionalString(data, 'email', 100) &&
         isOptionalString(data, 'avatarUrl', 105000) &&
         isOptionalString(data, 'location', 150) &&
+        isOptionalString(data, 'division', 50) &&
+        isOptionalString(data, 'district', 50) &&
+        isOptionalString(data, 'upazila', 50) &&
         isOptionalString(data, 'removedAt', 40);
       }
 
@@ -178,7 +182,7 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'applicationId', 'fullNameBn', 'fullNameEn', 'phone', 'email', 'nid', 'bloodGroup',
-          'profession', 'membershipType', 'division', 'district', 'experience',
+          'profession', 'membershipType', 'division', 'district', 'upazila', 'experience',
           'motivation', 'avatarUrl', 'status', 'submittedAt',
           'approvedAt', 'assignedMemberCode', 'assignedDesignation'
         ]) &&
@@ -193,6 +197,7 @@ service cloud.firestore {
         data.membershipType in ['central_committee', 'panel_lawyer', 'district_executive', 'general_member'] &&
         data.division is string && data.division.size() >= 2 && data.division.size() <= 50 &&
         data.district is string && data.district.size() >= 2 && data.district.size() <= 50 &&
+        isOptionalString(data, 'upazila', 50) &&
         isOptionalString(data, 'experience', 3000) &&
         isOptionalString(data, 'motivation', 3000) &&
         isOptionalString(data, 'avatarUrl', 105000) &&

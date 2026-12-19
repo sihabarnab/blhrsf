@@ -15,11 +15,26 @@ import {
 import { Language, MembershipType, BangladeshDivision } from '../types';
 import { submitMembershipApplicationToFirebase } from '../lib/firebase';
 import { compressProfileImageTo100KB, formatFileSize } from '../utils/imageCompression';
+import { LocationCascadeFields } from '../components/LocationCascadeFields';
 
 interface MembershipPageProps {
   language: Language;
   onNavigate: (route: string) => void;
 }
+
+const PROFESSION_OPTIONS = [
+  'আইনজীবী / এডভোকেট',
+  'মানবাধিকার কর্মী ও সমাজকর্মী',
+  'শিক্ষক / অধ্যাপক',
+  'চিকিৎসক / স্বাস্থ্যকর্মী',
+  'সাংবাদিক ও গণমাধ্যমকর্মী',
+  'সরকারি / বেসরকারি চাকরিজীবী',
+  'ব্যবসায়ী / উদ্যোক্তা',
+  'প্রকৌশলী / আইটি পেশাজীবী',
+  'এনজিও ও উন্নয়নকর্মী',
+  'শিক্ষার্থী / আইন বিভাগের শিক্ষার্থী',
+  'অন্যান্য',
+];
 
 export const MembershipPage: React.FC<MembershipPageProps> = ({
   language,
@@ -38,11 +53,15 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
   const [nid, setNid] = useState('');
   const [bloodGroup, setBloodGroup] = useState('');
   const [profession, setProfession] = useState('আইনজীবী / এডভোকেট');
+  const [customProfession, setCustomProfession] = useState('');
   const [division, setDivision] = useState<BangladeshDivision>('Dhaka');
   const [district, setDistrict] = useState('ঢাকা');
+  const [upazila, setUpazila] = useState('');
   const [experience, setExperience] = useState('');
   const [motivation, setMotivation] = useState('');
   const [isAgreed, setIsAgreed] = useState(false);
+
+  const isLegalTrack = membershipType === 'panel_lawyer' || profession === 'আইনজীবী / এডভোকেট';
 
   // Required Profile Photo State (Compressed <= 100 KB)
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -108,6 +127,14 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
 
     if (!isAgreed || isCompressingPhoto) return;
 
+    const finalProfession =
+      profession === 'অন্যান্য' ? customProfession.trim() : profession.trim();
+
+    if (!finalProfession) {
+      setSubmitError('অনুগ্রহ করে আপনার পেশা নির্বাচন বা উল্লেখ করুন।');
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const res = await submitMembershipApplicationToFirebase({
@@ -117,10 +144,11 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
         ...(email.trim() ? { email: email.trim() } : {}),
         nid,
         ...(bloodGroup ? { bloodGroup } : {}),
-        profession,
+        profession: finalProfession,
         membershipType,
         division,
         district,
+        ...(upazila.trim() ? { upazila: upazila.trim() } : {}),
         experience,
         motivation,
         avatarUrl: profilePhotoUrl
@@ -147,6 +175,10 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
     setEmail('');
     setNid('');
     setBloodGroup('');
+    setMembershipType('panel_lawyer');
+    setProfession('আইনজীবী / এডভোকেট');
+    setCustomProfession('');
+    setUpazila('');
     setExperience('');
     setMotivation('');
     setIsAgreed(false);
@@ -170,12 +202,12 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
               <span>হোম</span>
             </button>
             <ChevronRight className="w-3.5 h-3.5 text-neutral-400" />
-            <span className="text-neutral-900 font-semibold">সদস্যপদ ও প্যানেল আইনজীবী আবেদন</span>
+            <span className="text-neutral-900 font-semibold">সদস্যপদ আবেদন</span>
           </div>
 
           <button
             onClick={() => onNavigate('/')}
-            className="inline-flex items-center gap-1 text-neutral-600 hover:text-neutral-900 font-semibold"
+            className="inline-flex items-center gap-1 text-neutral-600 hover:text-neutral-900 font-semibold cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>হোমে ফিরে যান</span>
@@ -188,13 +220,13 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
         <div className="max-w-4xl mx-auto space-y-2">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded bg-white/10 text-neutral-300 text-xs font-semibold border border-white/10">
             <UserPlus className="w-3.5 h-3.5 text-emerald-400" />
-            <span>আইনজীবী প্যানেল ও কার্যনির্বাহী পরিষদ অন্তর্ভুক্তি</span>
+            <span>সকল পেশার নাগরিক, মানবাধিকার কর্মী ও আইনজীবীদের জন্য উন্মুক্ত</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold font-editorial">
-            সদস্যপদ ও প্যানেল আইনজীবী আবেদন পোর্টাল
+            সদস্যপদ আবেদন পোর্টাল
           </h1>
           <p className="text-sm text-neutral-300 max-w-2xl leading-relaxed">
-            সুপ্রিম কোর্ট ও জেলা বার আইনজীবী, মানবাধিকার গবেষক ও সমাজকর্মীবৃন্দ বাংলাদেশ লিগ্যাল এইড অ্যান্ড হিউম্যান রাইটস সাপোর্ট ফাউন্ডেশনের অংশীদার হতে আবেদন করতে পারেন।
+            আইনজীবী, মানবাধিকার কর্মী, শিক্ষক, চিকিৎসক, সাংবাদিক, চাকরিজীবী, ব্যবসায়ী, সমাজকর্মী ও শিক্ষার্থীসহ যে কোনো পেশার নাগরিক বাংলাদেশ লিগ্যাল এইড অ্যান্ড হিউম্যান রাইটস সাপোর্ট ফাউন্ডেশনের সদস্য হতে আবেদন করতে পারেন।
           </p>
         </div>
       </div>
@@ -245,19 +277,36 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
               <label className="text-xs font-bold text-neutral-700 uppercase tracking-wider block">
                 আবেদনকৃত সদস্যপদের স্তর নির্বাচন করুন *
               </label>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {[
-                  { id: 'panel_lawyer', label: 'প্যানেল আইনজীবী', desc: 'সুপ্রিম কোর্ট / জেলা জজ কোর্ট প্র্যাকটিস' },
-                  { id: 'central_committee', label: 'কেন্দ্রীয় পরিষদ সদস্য', desc: 'কেন্দ্রীয় নীতিনির্ধারণী পরিষদ' },
-                  { id: 'district_executive', label: 'জেলা / সাধারণ সদস্য', desc: 'স্থানীয় শাখা ও কমিউনিটি সাপোর্ট' },
+                  {
+                    id: 'panel_lawyer' as MembershipType,
+                    label: 'প্যানেল আইনজীবী',
+                    desc: 'সুপ্রিম কোর্ট / জেলা জজ কোর্ট প্র্যাকটিস',
+                  },
+                  {
+                    id: 'central_committee' as MembershipType,
+                    label: 'কেন্দ্রীয় কার্যনির্বাহী পরিষদ',
+                    desc: 'কেন্দ্রীয় নীতিনির্ধারণী ও পরিচালনা পরিষদ',
+                  },
+                  {
+                    id: 'district_executive' as MembershipType,
+                    label: 'জেলা / উপজেলা নির্বাহী সদস্য',
+                    desc: 'স্থানীয় শাখা পরিচালনা ও মাঠপর্যায়ের কার্যক্রম',
+                  },
+                  {
+                    id: 'general_member' as MembershipType,
+                    label: 'সাধারণ সদস্য / মানবাধিকার কর্মী',
+                    desc: 'যেকোনো পেশার কর্মজীবী, সমাজকর্মী ও স্বেচ্ছাসেবক',
+                  },
                 ].map((tier) => (
                   <button
                     key={tier.id}
                     type="button"
-                    onClick={() => setMembershipType(tier.id as any)}
+                    onClick={() => setMembershipType(tier.id)}
                     className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
-                      membershipType === tier.id 
-                        ? 'border-neutral-900 bg-neutral-900 text-white shadow-xs' 
+                      membershipType === tier.id
+                        ? 'border-neutral-900 bg-neutral-900 text-white shadow-xs'
                         : 'border-neutral-200 bg-neutral-50 hover:bg-neutral-100 text-neutral-800'
                     }`}
                   >
@@ -375,7 +424,7 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
                     required 
                     value={fullNameBn}
                     onChange={(e) => setFullNameBn(e.target.value)}
-                    placeholder="যেমন: এডভোকেট মোঃ কামরুল ইসলাম"
+                    placeholder={isLegalTrack ? 'যেমন: এডভোকেট মোঃ কামরুল ইসলাম' : 'যেমন: মোঃ কামরুল ইসলাম'}
                     className="w-full border border-neutral-300 rounded-lg p-2.5"
                   />
                 </div>
@@ -386,22 +435,44 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
                     type="text" 
                     value={fullNameEn}
                     onChange={(e) => setFullNameEn(e.target.value)}
-                    placeholder="e.g. Adv. Md. Kamrul Islam"
+                    placeholder={isLegalTrack ? 'e.g. Adv. Md. Kamrul Islam' : 'e.g. Md. Kamrul Islam'}
                     className="w-full border border-neutral-300 rounded-lg p-2.5"
                   />
                 </div>
 
                 <div>
                   <label className="font-semibold text-neutral-700 block mb-1">পেশা / কর্মক্ষেত্র *</label>
-                  <input 
-                    type="text" 
-                    required 
+                  <select
+                    required
                     value={profession}
-                    onChange={(e) => setProfession(e.target.value)}
-                    placeholder="যেমন: আইনজীবী / সহকারী অধ্যাপক / গবেষক"
-                    className="w-full border border-neutral-300 rounded-lg p-2.5"
-                  />
+                    onChange={(e) => {
+                      setProfession(e.target.value);
+                      if (e.target.value !== 'অন্যান্য') setCustomProfession('');
+                    }}
+                    className="w-full border border-neutral-300 rounded-lg p-2.5 bg-white"
+                  >
+                    <option value="">পেশা নির্বাচন করুন</option>
+                    {PROFESSION_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt === 'অন্যান্য' ? 'অন্যান্য পেশা (নিজে লিখুন)' : opt}
+                      </option>
+                    ))}
+                  </select>
                 </div>
+
+                {profession === 'অন্যান্য' && (
+                  <div>
+                    <label className="font-semibold text-neutral-700 block mb-1">আপনার পেশা উল্লেখ করুন *</label>
+                    <input
+                      type="text"
+                      required
+                      value={customProfession}
+                      onChange={(e) => setCustomProfession(e.target.value)}
+                      placeholder="যেমন: ব্যাংক কর্মকর্তা / কৃষক / সমাজসেবক"
+                      className="w-full border border-neutral-300 rounded-lg p-2.5"
+                    />
+                  </div>
+                )}
 
                 <div>
                   <label className="font-semibold text-neutral-700 block mb-1">জাতীয় পরিচয়পত্র (NID) নম্বর *</label>
@@ -453,49 +524,42 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
                     type="email" 
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="member@lawbd.org"
+                    placeholder="example@email.com"
                     className="w-full border border-neutral-300 rounded-lg p-2.5"
                   />
                 </div>
 
-                <div>
-                  <label className="font-semibold text-neutral-700 block mb-1">বিভাগ *</label>
-                  <select
-                    value={division}
-                    onChange={(e) => setDivision(e.target.value as any)}
-                    className="w-full border border-neutral-300 rounded-lg p-2.5"
-                  >
-                    <option value="Dhaka">ঢাকা</option>
-                    <option value="Chattogram">চট্টগ্রাম</option>
-                    <option value="Rajshahi">রাজশাহী</option>
-                    <option value="Khulna">খুলনা</option>
-                    <option value="Barishal">বরিশাল</option>
-                    <option value="Sylhet">সিলেট</option>
-                    <option value="Rangpur">রংপুর</option>
-                    <option value="Mymensingh">ময়মনসিংহ</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="font-semibold text-neutral-700 block mb-1">জেলা / বার অ্যাসোসিয়েশন *</label>
-                  <input 
-                    type="text" 
-                    required 
-                    value={district}
-                    onChange={(e) => setDistrict(e.target.value)}
-                    placeholder="যেমন: ঢাকা (সুপ্রিম কোর্ট বার)"
-                    className="w-full border border-neutral-300 rounded-lg p-2.5"
+                <div className="sm:col-span-2">
+                  <LocationCascadeFields
+                    division={division}
+                    district={district}
+                    upazila={upazila}
+                    onChangeDivision={(val) => setDivision((val || 'Dhaka') as BangladeshDivision)}
+                    onChangeDistrict={setDistrict}
+                    onChangeUpazila={setUpazila}
+                    required
+                    divisionLabel="বিভাগ"
+                    districtLabel="জেলা"
+                    upazilaLabel="উপজেলা / থানা"
                   />
                 </div>
               </div>
 
               <div className="text-xs">
-                <label className="font-semibold text-neutral-700 block mb-1">আইনি অভিজ্ঞতা ও বিশেষায়িত ক্ষেত্র</label>
-                <input 
-                  type="text" 
+                <label className="font-semibold text-neutral-700 block mb-1">
+                  {isLegalTrack
+                    ? 'আইনি অভিজ্ঞতা ও বিশেষায়িত ক্ষেত্র'
+                    : 'পেশাগত, সামাজিক ও স্বেচ্ছাসেবী কাজের অভিজ্ঞতা'}
+                </label>
+                <input
+                  type="text"
                   value={experience}
                   onChange={(e) => setExperience(e.target.value)}
-                  placeholder="যেমন: ১০ বছর — ফৌজদারি মামলা, জামিন ও মানবাধিকার জনস্বার্থ মামলা (PIL)"
+                  placeholder={
+                    isLegalTrack
+                      ? 'যেমন: ১০ বছর — ফৌজদারি মামলা, জামিন ও মানবাধিকার জনস্বার্থ মামলা (PIL)'
+                      : 'যেমন: ৫ বছর — সামাজিক সচেতনতা, ত্রাণ ও মানবাধিকার কার্যক্রম'
+                  }
                   className="w-full border border-neutral-300 rounded-lg p-2.5"
                 />
               </div>
@@ -507,7 +571,7 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
                   required
                   value={motivation}
                   onChange={(e) => setMotivation(e.target.value)}
-                  placeholder="আপনি কীভাবে ফাউন্ডেশনের মানবাধিকার ও আইনি সহায়তা কার্যক্রমে ভূমিকা রাখতে চান..."
+                  placeholder="আপনি কীভাবে ফাউন্ডেশনের মানবাধিকার, সামাজিক ও আইনি সহায়তা কার্যক্রমে ভূমিকা রাখতে চান..."
                   className="w-full border border-neutral-300 rounded-lg p-2.5 leading-relaxed"
                 />
               </div>
@@ -524,7 +588,7 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
                   className="mt-0.5 rounded text-[#c8102e] focus:ring-[#c8102e]"
                 />
                 <span>
-                  আমি এই মর্মে অঙ্গীকার করছি যে ফাউন্ডেশনের গঠনতন্ত্র, লক্ষ্য ও নীতিমালার প্রতি আমি সম্পূর্ণ অনুগত থাকব এবং অর্পিত আইনি ও প্রাতিষ্ঠানিক দায়িত্ব নিষ্ঠার সাথে পালন করব।
+                  আমি এই মর্মে অঙ্গীকার করছি যে ফাউন্ডেশনের গঠনতন্ত্র, লক্ষ্য ও নীতিমালার প্রতি আমি সম্পূর্ণ অনুগত থাকব এবং অর্পিত প্রাতিষ্ঠানিক, সামাজিক ও মানবাধিকার দায়িত্ব নিষ্ঠার সাথে পালন করব।
                 </span>
               </label>
 

@@ -16,6 +16,9 @@ export const centralCommitteeMembers: CommitteeMember[] = [
     isKeyLeader: true,
     avatarUrl: '/uploads/committee/6a60edf963e28.jpeg',
     location: 'Dhaka, Bangladesh',
+    division: 'Dhaka',
+    district: 'ঢাকা',
+    upazila: 'কোতোয়ালি (জজ কোর্ট)',
     email: 'chairman@blhrsf.bd'
   },
   {
@@ -32,7 +35,10 @@ export const centralCommitteeMembers: CommitteeMember[] = [
     category: 'top_leadership',
     isKeyLeader: true,
     avatarUrl: '/uploads/committee/6a60f7d3d7a47.jpeg',
-    location: 'Dhaka, Bangladesh'
+    location: 'Dhaka, Bangladesh',
+    division: 'Dhaka',
+    district: 'ঢাকা',
+    upazila: 'কোতোয়ালি (জজ কোর্ট)'
   },
   {
     id: 'cm-3',
@@ -48,7 +54,10 @@ export const centralCommitteeMembers: CommitteeMember[] = [
     category: 'top_leadership',
     isKeyLeader: true,
     avatarUrl: '/uploads/committee/6a60f2c5b08aa.jpeg',
-    location: 'Dhaka, Bangladesh'
+    location: 'Dhaka, Bangladesh',
+    division: 'Dhaka',
+    district: 'ঢাকা',
+    upazila: 'কোতোয়ালি (জজ কোর্ট)'
   },
   {
     id: 'cm-4',
@@ -65,6 +74,9 @@ export const centralCommitteeMembers: CommitteeMember[] = [
     isKeyLeader: true,
     avatarUrl: '/uploads/committee/6a64d3a707757.jpeg',
     location: 'Dhaka, Bangladesh',
+    division: 'Dhaka',
+    district: 'ঢাকা',
+    upazila: 'কোতোয়ালি (জজ কোর্ট)',
     email: 'secretarygeneral@blhrsf.bd'
   },
   {
@@ -80,7 +92,10 @@ export const centralCommitteeMembers: CommitteeMember[] = [
     },
     category: 'secretariat',
     avatarUrl: '/uploads/committee/6a60f86c2b85e.jpeg',
-    location: 'Dhaka, Bangladesh'
+    location: 'Dhaka, Bangladesh',
+    division: 'Dhaka',
+    district: 'ঢাকা',
+    upazila: 'কোতোয়ালি (জজ কোর্ট)'
   },
   {
     id: 'cm-6',
@@ -95,7 +110,10 @@ export const centralCommitteeMembers: CommitteeMember[] = [
     },
     category: 'secretariat',
     avatarUrl: '/uploads/committee/6a6104001c2e5.jpeg',
-    location: 'Dhaka, Bangladesh'
+    location: 'Dhaka, Bangladesh',
+    division: 'Dhaka',
+    district: 'ঢাকা',
+    upazila: 'কোতোয়ালি (জজ কোর্ট)'
   },
   {
     id: 'cm-7',
@@ -110,7 +128,10 @@ export const centralCommitteeMembers: CommitteeMember[] = [
     },
     category: 'secretariat',
     avatarUrl: '/uploads/committee/6a61059bb3f67.jpeg',
-    location: 'Dhaka, Bangladesh'
+    location: 'Dhaka, Bangladesh',
+    division: 'Dhaka',
+    district: 'ঢাকা',
+    upazila: 'কোতোয়ালি (জজ কোর্ট)'
   },
   {
     id: 'cm-8',
@@ -125,7 +146,10 @@ export const centralCommitteeMembers: CommitteeMember[] = [
     },
     category: 'secretariat',
     avatarUrl: '/uploads/committee/6a61060b91e6a.jpeg',
-    location: 'Dhaka, Bangladesh'
+    location: 'Dhaka, Bangladesh',
+    division: 'Dhaka',
+    district: 'ঢাকা',
+    upazila: 'কোতোয়ালি (জজ কোর্ট)'
   },
   {
     id: 'cm-9',
@@ -140,7 +164,10 @@ export const centralCommitteeMembers: CommitteeMember[] = [
     },
     category: 'secretaries',
     avatarUrl: '/uploads/committee/6a610a27a11da.jpeg',
-    location: 'Dhaka, Bangladesh'
+    location: 'Dhaka, Bangladesh',
+    division: 'Dhaka',
+    district: 'ঢাকা',
+    upazila: 'কোতোয়ালি (জজ কোর্ট)'
   },
   {
     id: 'cm-10',
@@ -155,7 +182,10 @@ export const centralCommitteeMembers: CommitteeMember[] = [
     },
     category: 'secretaries',
     avatarUrl: '/uploads/committee/6a610a6eda588.jpeg',
-    location: 'Dhaka, Bangladesh'
+    location: 'Dhaka, Bangladesh',
+    division: 'Dhaka',
+    district: 'ঢাকা',
+    upazila: 'কোতোয়ালি (জজ কোর্ট)'
   },
   {
     id: 'cm-11',
@@ -170,7 +200,10 @@ export const centralCommitteeMembers: CommitteeMember[] = [
     },
     category: 'secretaries',
     avatarUrl: '/uploads/committee/6a610aa677e5e.jpeg',
-    location: 'Dhaka, Bangladesh'
+    location: 'Dhaka, Bangladesh',
+    division: 'Dhaka',
+    district: 'ঢাকা',
+    upazila: 'কোতোয়ালি (জজ কোর্ট)'
   },
   {
     id: 'cm-12',
@@ -185,7 +218,10 @@ export const centralCommitteeMembers: CommitteeMember[] = [
     },
     category: 'secretaries',
     avatarUrl: '/uploads/committee/6a610ae433b82.jpeg',
-    location: 'Dhaka, Bangladesh'
+    location: 'Dhaka, Bangladesh',
+    division: 'Dhaka',
+    district: 'ঢাকা',
+    upazila: 'কোতোয়ালি (জজ কোর্ট)'
   },
   {
     id: 'cm-13',
@@ -200,7 +236,10 @@ export const centralCommitteeMembers: CommitteeMember[] = [
     },
     category: 'secretaries',
     avatarUrl: '/uploads/committee/6a610b21050af.jpeg',
-    location: 'Dhaka, Bangladesh'
+    location: 'Dhaka, Bangladesh',
+    division: 'Dhaka',
+    district: 'ঢাকা',
+    upazila: 'কোতোয়ালি (জজ কোর্ট)'
   },
   {
     id: 'cm-14',
@@ -215,7 +254,10 @@ export const centralCommitteeMembers: CommitteeMember[] = [
     },
     category: 'secretaries',
     avatarUrl: '/uploads/committee/6a610b4ddefab.jpeg',
-    location: 'Dhaka, Bangladesh'
+    location: 'Dhaka, Bangladesh',
+    division: 'Dhaka',
+    district: 'ঢাকা',
+    upazila: 'কোতোয়ালি (জজ কোর্ট)'
   },
   {
     id: 'cm-15',
@@ -230,7 +272,10 @@ export const centralCommitteeMembers: CommitteeMember[] = [
     },
     category: 'secretaries',
     avatarUrl: '/uploads/committee/6a610b894bad8.jpeg',
-    location: 'Dhaka, Bangladesh'
+    location: 'Dhaka, Bangladesh',
+    division: 'Dhaka',
+    district: 'ঢাকা',
+    upazila: 'কোতোয়ালি (জজ কোর্ট)'
   },
   {
     id: 'cm-16',
@@ -245,7 +290,10 @@ export const centralCommitteeMembers: CommitteeMember[] = [
     },
     category: 'secretaries',
     avatarUrl: '/uploads/committee/6a6111ae9157b.jpeg',
-    location: 'Dhaka, Bangladesh'
+    location: 'Dhaka, Bangladesh',
+    division: 'Dhaka',
+    district: 'ঢাকা',
+    upazila: 'কোতোয়ালি (জজ কোর্ট)'
   },
   {
     id: 'cm-17',
@@ -260,7 +308,10 @@ export const centralCommitteeMembers: CommitteeMember[] = [
     },
     category: 'secretaries',
     avatarUrl: '/uploads/committee/6a6114a2dc55a.jpeg',
-    location: 'Dhaka, Bangladesh'
+    location: 'Dhaka, Bangladesh',
+    division: 'Dhaka',
+    district: 'ঢাকা',
+    upazila: 'কোতোয়ালি (জজ কোর্ট)'
   },
   {
     id: 'cm-18',
@@ -275,7 +326,10 @@ export const centralCommitteeMembers: CommitteeMember[] = [
     },
     category: 'secretaries',
     avatarUrl: '/uploads/committee/6a6116413d2ca.jpeg',
-    location: 'Dhaka, Bangladesh'
+    location: 'Dhaka, Bangladesh',
+    division: 'Dhaka',
+    district: 'ঢাকা',
+    upazila: 'কোতোয়ালি (জজ কোর্ট)'
   },
   {
     id: 'cm-19',
@@ -290,7 +344,10 @@ export const centralCommitteeMembers: CommitteeMember[] = [
     },
     category: 'secretaries',
     avatarUrl: '/uploads/committee/6a610ca505f68.jpeg',
-    location: 'Dhaka, Bangladesh'
+    location: 'Dhaka, Bangladesh',
+    division: 'Dhaka',
+    district: 'ঢাকা',
+    upazila: 'কোতোয়ালি (জজ কোর্ট)'
   },
   {
     id: 'cm-20',
@@ -305,7 +362,10 @@ export const centralCommitteeMembers: CommitteeMember[] = [
     },
     category: 'secretaries',
     avatarUrl: '/uploads/committee/6a610c634e510.jpeg',
-    location: 'Dhaka, Bangladesh'
+    location: 'Dhaka, Bangladesh',
+    division: 'Dhaka',
+    district: 'ঢাকা',
+    upazila: 'কোতোয়ালি (জজ কোর্ট)'
   },
   {
     id: 'cm-21',
@@ -320,7 +380,10 @@ export const centralCommitteeMembers: CommitteeMember[] = [
     },
     category: 'secretaries',
     avatarUrl: '/uploads/committee/6a610c304eba5.jpeg',
-    location: 'Dhaka, Bangladesh'
+    location: 'Dhaka, Bangladesh',
+    division: 'Dhaka',
+    district: 'ঢাকা',
+    upazila: 'কোতোয়ালি (জজ কোর্ট)'
   },
   {
     id: 'cm-22',
@@ -335,7 +398,10 @@ export const centralCommitteeMembers: CommitteeMember[] = [
     },
     category: 'executive_members',
     avatarUrl: '/uploads/committee/6a620336c8bd7.jpeg',
-    location: 'Dhaka, Bangladesh'
+    location: 'Dhaka, Bangladesh',
+    division: 'Dhaka',
+    district: 'ঢাকা',
+    upazila: 'কোতোয়ালি (জজ কোর্ট)'
   },
   {
     id: 'cm-23',
@@ -350,7 +416,10 @@ export const centralCommitteeMembers: CommitteeMember[] = [
     },
     category: 'executive_members',
     avatarUrl: '/uploads/committee/Placeholder-500x500.png',
-    location: 'Dhaka, Bangladesh'
+    location: 'Dhaka, Bangladesh',
+    division: 'Dhaka',
+    district: 'ঢাকা',
+    upazila: 'কোতোয়ালি (জজ কোর্ট)'
   },
   {
     id: 'cm-24',
@@ -365,7 +434,10 @@ export const centralCommitteeMembers: CommitteeMember[] = [
     },
     category: 'executive_members',
     avatarUrl: '/uploads/committee/Placeholder-500x500.png',
-    location: 'Dhaka, Bangladesh'
+    location: 'Dhaka, Bangladesh',
+    division: 'Dhaka',
+    district: 'ঢাকা',
+    upazila: 'কোতোয়ালি (জজ কোর্ট)'
   },
   {
     id: 'cm-25',
@@ -380,7 +452,10 @@ export const centralCommitteeMembers: CommitteeMember[] = [
     },
     category: 'executive_members',
     avatarUrl: '/uploads/committee/6a610bebf234f.jpeg',
-    location: 'Dhaka, Bangladesh'
+    location: 'Dhaka, Bangladesh',
+    division: 'Dhaka',
+    district: 'ঢাকা',
+    upazila: 'কোতোয়ালি (জজ কোর্ট)'
   },
   {
     id: 'cm-26',
@@ -395,7 +470,10 @@ export const centralCommitteeMembers: CommitteeMember[] = [
     },
     category: 'executive_members',
     avatarUrl: '/uploads/committee/6a64375f8f091.jpeg',
-    location: 'Dhaka, Bangladesh'
+    location: 'Dhaka, Bangladesh',
+    division: 'Dhaka',
+    district: 'ঢাকা',
+    upazila: 'কোতোয়ালি (জজ কোর্ট)'
   },
   {
     id: 'cm-27',
@@ -410,6 +488,9 @@ export const centralCommitteeMembers: CommitteeMember[] = [
     },
     category: 'executive_members',
     avatarUrl: '/uploads/committee/Placeholder-500x500.png',
-    location: 'Dhaka, Bangladesh'
+    location: 'Dhaka, Bangladesh',
+    division: 'Dhaka',
+    district: 'ঢাকা',
+    upazila: 'কোতোয়ালি (জজ কোর্ট)'
   }
 ];

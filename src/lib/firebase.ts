@@ -1026,6 +1026,9 @@ export async function fetchAllCommitteeMembersFromFirebase(): Promise<CommitteeM
         bloodGroup: data.bloodGroup,
         email: data.email,
         location: data.location,
+        division: data.division,
+        district: data.district,
+        upazila: data.upazila,
         memberCode: data.memberCode,
         status: data.status || 'active',
       });
@@ -1060,6 +1063,9 @@ export async function saveCommitteeMemberToFirebase(member: CommitteeMember): Pr
       ...(member.email?.trim() ? { email: member.email.trim().slice(0, 100) } : {}),
       ...(member.avatarUrl ? { avatarUrl: member.avatarUrl } : {}),
       ...(member.location?.trim() ? { location: member.location.trim().slice(0, 150) } : {}),
+      ...(member.division?.trim() ? { division: member.division.trim().slice(0, 50) } : {}),
+      ...(member.district?.trim() ? { district: member.district.trim().slice(0, 50) } : {}),
+      ...(member.upazila?.trim() ? { upazila: member.upazila.trim().slice(0, 50) } : {}),
     });
     return true;
   } catch (error) {
@@ -1130,6 +1136,9 @@ export function subscribeToLiveCommitteeMembers(
               bloodGroup: data.bloodGroup,
               email: data.email,
               location: data.location,
+              division: data.division,
+              district: data.district,
+              upazila: data.upazila,
               memberCode: data.memberCode,
               status: data.status || 'active',
             });

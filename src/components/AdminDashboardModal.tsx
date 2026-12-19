@@ -62,6 +62,8 @@ import {
 } from '../lib/firebase';
 import { centralCommitteeMembers } from '../data/committee';
 import { Language, LegalAidCase, CommitteeMember, MembershipApplication, CommitteeCategory } from '../types';
+import { LocationCascadeFields } from './LocationCascadeFields';
+import { buildLocationString, formatMemberLocationText, resolveMemberLocation } from '../data/bangladeshLocations';
 
 interface AdminDashboardModalProps {
   isOpen: boolean;
@@ -154,6 +156,9 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
   const [directNid, setDirectNid] = useState('');
   const [directBloodGroup, setDirectBloodGroup] = useState('');
   const [directEmail, setDirectEmail] = useState('');
+  const [directDivision, setDirectDivision] = useState('Dhaka');
+  const [directDistrict, setDirectDistrict] = useState('ঢাকা');
+  const [directUpazila, setDirectUpazila] = useState('');
 
   // Edit Existing Committee Member State (for updating Mobile, NID, Blood Group, Location)
   const [editingMember, setEditingMember] = useState<CommitteeMember | null>(null);
@@ -162,6 +167,9 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
   const [editBloodGroup, setEditBloodGroup] = useState('');
   const [editEmail, setEditEmail] = useState('');
   const [editLocation, setEditLocation] = useState('');
+  const [editDivision, setEditDivision] = useState('Dhaka');
+  const [editDistrict, setEditDistrict] = useState('ঢাকা');
+  const [editUpazila, setEditUpazila] = useState('');
   const [isSavingMemberEdit, setIsSavingMemberEdit] = useState(false);
 
   // Live Verification Tool state
@@ -537,9 +545,13 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
       setApprovalDesignationBn('সহ-সম্পাদক / নির্বাহী সদস্য');
       setApprovalDesignationEn('Assistant Secretary / Executive Member');
       setApprovalCategory('secretaries');
+    } else if (app.membershipType === 'district_executive') {
+      setApprovalDesignationBn('জেলা / উপজেলা নির্বাহী সদস্য');
+      setApprovalDesignationEn('District / Upazila Executive Member');
+      setApprovalCategory('executive_members');
     } else {
-      setApprovalDesignationBn('কার্যনির্বাহী সদস্য');
-      setApprovalDesignationEn('Executive Member');
+      setApprovalDesignationBn('মানবাধিকার কর্মী / সাধারণ সদস্য');
+      setApprovalDesignationEn('Human Rights Activist / General Member');
       setApprovalCategory('executive_members');
     }
   };
@@ -567,7 +579,14 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
         nid: selectedMembershipForApproval.nid,
         ...(selectedMembershipForApproval.bloodGroup ? { bloodGroup: selectedMembershipForApproval.bloodGroup } : {}),
         email: selectedMembershipForApproval.email,
-        location: `${selectedMembershipForApproval.district}, Bangladesh`,
+        division: selectedMembershipForApproval.division,
+        district: selectedMembershipForApproval.district,
+        ...(selectedMembershipForApproval.upazila ? { upazila: selectedMembershipForApproval.upazila } : {}),
+        location: buildLocationString(
+          selectedMembershipForApproval.division,
+          selectedMembershipForApproval.district,
+          selectedMembershipForApproval.upazila
+        ),
         avatarUrl: selectedMembershipForApproval.avatarUrl,
         memberCode: approvalMemberCode || `BLHRSF-CEC-${approvalRank.toString().padStart(3, '0')}`,
         status: 'active'
@@ -652,7 +671,10 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
         ...(directNid.trim() ? { nid: directNid.trim() } : {}),
         ...(directBloodGroup ? { bloodGroup: directBloodGroup } : {}),
         email: directEmail.trim(),
-        location: 'Dhaka, Bangladesh',
+        division: directDivision || 'Dhaka',
+        district: directDistrict || 'ঢাকা',
+        ...(directUpazila.trim() ? { upazila: directUpazila.trim() } : {}),
+        location: buildLocationString(directDivision, directDistrict, directUpazila),
         memberCode: `BLHRSF-CEC-${rank.toString().padStart(3, '0')}`,
         status: 'active'
       };
@@ -669,6 +691,9 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
         setDirectNid('');
         setDirectBloodGroup('');
         setDirectEmail('');
+        setDirectDivision('Dhaka');
+        setDirectDistrict('ঢাকা');
+        setDirectUpazila('');
         await loadDashboardData();
       }
     } catch (err) {
@@ -679,12 +704,16 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
 
   // Open Edit Modal for Existing Member (Blood Group, NID, Mobile, Location)
   const handleOpenEditMember = (member: CommitteeMember) => {
+    const resolved = resolveMemberLocation(member);
     setEditingMember(member);
     setEditPhone(member.phone || '');
     setEditNid(member.nid || '');
     setEditBloodGroup(member.bloodGroup || '');
     setEditEmail(member.email || '');
     setEditLocation(member.location || 'Dhaka, Bangladesh');
+    setEditDivision(resolved.divisionKey === '__unassigned__' ? 'Dhaka' : resolved.divisionKey);
+    setEditDistrict(resolved.districtKey === '__unassigned__' ? 'ঢাকা' : resolved.districtBn);
+    setEditUpazila(member.upazila || '');
   };
 
   const handleSaveMemberEdit = async (e: React.FormEvent) => {
@@ -698,7 +727,10 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
         nid: editNid.trim() || undefined,
         bloodGroup: editBloodGroup || undefined,
         email: editEmail.trim() || undefined,
-        location: editLocation.trim() || 'Dhaka, Bangladesh',
+        division: editDivision.trim() || undefined,
+        district: editDistrict.trim() || undefined,
+        upazila: editUpazila.trim() || undefined,
+        location: editLocation.trim() || buildLocationString(editDivision, editDistrict, editUpazila),
       };
       const ok = await saveCommitteeMemberToFirebase(updatedMember);
       if (ok) {
@@ -1498,11 +1530,12 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                                     <span className="bg-neutral-100 px-2 py-0.5 rounded text-[11px] font-medium text-neutral-800 border border-neutral-200">
                                       {app.membershipType === 'panel_lawyer' ? 'প্যানেল আইনজীবী' :
                                        app.membershipType === 'central_committee' ? 'কেন্দ্রীয় কমিটি' :
-                                       app.membershipType === 'district_executive' ? 'জেলা নির্বাহী' : 'সাধারণ সদস্য'}
+                                       app.membershipType === 'district_executive' ? 'জেলা / উপজেলা নির্বাহী' :
+                                       'মানবাধিকার কর্মী / সাধারণ সদস্য'}
                                     </span>
                                   </td>
                                   <td className="py-2.5 px-3 text-neutral-700">
-                                    {app.district} ({app.division})
+                                    {app.upazila ? `${app.upazila}, ` : ''}{app.district} ({app.division})
                                   </td>
                                   <td className="py-2.5 px-3">
                                     <span className={`text-[10px] font-bold px-2 py-0.5 rounded border uppercase ${
@@ -1680,6 +1713,10 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                                   <div className="text-[11px] text-neutral-500">
                                     {member.designation.en} • ক্রম: #{member.rank}
                                   </div>
+                                  <div className="text-[11px] text-neutral-600 flex items-center gap-1 mt-1">
+                                    <MapPin className="w-3 h-3 text-[#c8102e] flex-shrink-0" />
+                                    <span className="truncate">{formatMemberLocationText(member, 'bn')}</span>
+                                  </div>
                                   {member.phone && (
                                     <div className="text-[11px] text-neutral-600 flex items-center gap-1 mt-1 font-mono">
                                       <Phone className="w-3 h-3 text-neutral-400" />
@@ -1794,7 +1831,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                               type="text" 
                               value={approvalDesignationBn}
                               onChange={(e) => setApprovalDesignationBn(e.target.value)}
-                              placeholder="যেমন: সহ-সম্পাদক / প্যানেল আইনজীবী / নির্বাহী সদস্য"
+                              placeholder="যেমন: মানব কল্যাণ কর্মকর্তা / মানবাধিকার কর্মী / প্যানেল আইনজীবী / নির্বাহী সদস্য"
                               className="w-full border border-neutral-300 rounded p-2 text-xs font-medium"
                             />
                           </div>
@@ -1805,7 +1842,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                               type="text" 
                               value={approvalDesignationEn}
                               onChange={(e) => setApprovalDesignationEn(e.target.value)}
-                              placeholder="e.g. Assistant Secretary / Panel Advocate"
+                              placeholder="e.g. Human Rights Activist / Welfare Officer / Panel Advocate"
                               className="w-full border border-neutral-300 rounded p-2 text-xs font-medium"
                             />
                           </div>
@@ -2014,6 +2051,20 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                             </div>
                           </div>
 
+                          <LocationCascadeFields
+                            division={directDivision}
+                            district={directDistrict}
+                            upazila={directUpazila}
+                            onChangeDivision={setDirectDivision}
+                            onChangeDistrict={setDirectDistrict}
+                            onChangeUpazila={setDirectUpazila}
+                            compact
+                            required
+                            divisionLabel="বিভাগ"
+                            districtLabel="জেলা"
+                            upazilaLabel="উপজেলা / থানা"
+                          />
+
                           <div className="pt-3 border-t flex items-center justify-end gap-2">
                             <button
                               type="button"
@@ -2099,6 +2150,28 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                               className="w-full border border-neutral-300 rounded p-2 text-xs font-mono"
                             />
                           </div>
+
+                          <LocationCascadeFields
+                            division={editDivision}
+                            district={editDistrict}
+                            upazila={editUpazila}
+                            onChangeDivision={(val) => {
+                              setEditDivision(val);
+                              setEditLocation(buildLocationString(val, editDistrict, editUpazila));
+                            }}
+                            onChangeDistrict={(val) => {
+                              setEditDistrict(val);
+                              setEditLocation(buildLocationString(editDivision, val, editUpazila));
+                            }}
+                            onChangeUpazila={(val) => {
+                              setEditUpazila(val);
+                              setEditLocation(buildLocationString(editDivision, editDistrict, val));
+                            }}
+                            compact
+                            divisionLabel="বিভাগ"
+                            districtLabel="জেলা"
+                            upazilaLabel="উপজেলা / থানা"
+                          />
 
                           <div className="grid grid-cols-2 gap-3">
                             <div>

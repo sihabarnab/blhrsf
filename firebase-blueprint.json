@@ -243,6 +243,21 @@
           "description": "Operational city or court location",
           "maxLength": 150
         },
+        "division": {
+          "type": "string",
+          "description": "Administrative division of Bangladesh",
+          "maxLength": 50
+        },
+        "district": {
+          "type": "string",
+          "description": "District name",
+          "maxLength": 50
+        },
+        "upazila": {
+          "type": "string",
+          "description": "Upazila or Thana name",
+          "maxLength": 50
+        },
         "removedAt": {
           "type": "string",
           "description": "ISO timestamp if member was removed from active roster",
@@ -369,6 +384,11 @@
         "district": {
           "type": "string",
           "description": "Home or practice district",
+          "maxLength": 50
+        },
+        "upazila": {
+          "type": "string",
+          "description": "Home or practice upazila / thana",
           "maxLength": 50
         },
         "experience": {

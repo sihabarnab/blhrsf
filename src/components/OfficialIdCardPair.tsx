@@ -232,7 +232,7 @@ export const OfficialIdCardPair: React.FC<OfficialIdCardPairProps> = ({
                   {qrDataUrl ? (
                     <img
                       src={qrDataUrl}
-                      alt={`QR Code for ${memberCode}`}
+                      alt="BLHRSF Universal Home Page QR Code"
                       className="w-[84px] h-[84px] object-contain"
                     />
                   ) : (
@@ -243,7 +243,7 @@ export const OfficialIdCardPair: React.FC<OfficialIdCardPairProps> = ({
                   </div>
                 </div>
                 <span className="text-[6.5px] font-bold text-neutral-700 mt-1 leading-tight text-center">
-                  স্ক্যান করে যাচাই করুন
+                  হোম পেজে যেতে স্ক্যান করুন
                 </span>
               </div>
 

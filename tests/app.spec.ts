@@ -117,6 +117,25 @@ test.describe('BLHRSF Web Application Comprehensive Playwright Tests', () => {
     // Navigate to Executive Committee & Members page
     await page.locator('#header-nav-committee').click();
     await expect(page.getByText(/কেন্দ্রীয় কার্যনির্বাহী পরিষদ ও লিগ্যাল এইড প্যানেল/i).first()).toBeVisible();
+    await expect(page.locator('#committee-filter-division')).toBeVisible();
+    await expect(page.locator('#committee-filter-district')).toBeVisible();
+    await expect(page.locator('#committee-filter-upazila')).toBeVisible();
+    await expect(page.getByTestId('committee-grouped-hierarchy')).toBeVisible();
+    await expect(page.getByTestId('committee-grouped-hierarchy').getByText('ঢাকা বিভাগ').first()).toBeVisible();
+    await expect(page.getByTestId('committee-grouped-hierarchy').getByText('ঢাকা জেলা').first()).toBeVisible();
+    await expect(page.getByTestId('committee-grouped-hierarchy').getByText(/উপজেলা \/ থানা:/).first()).toBeVisible();
+
+    // Filter to Rajshahi division (currently 0 members in seed data -> empty state) and reset
+    await page.locator('#committee-filter-division').selectOption('Rajshahi');
+    await expect(page.getByText(/নির্বাচিত এলাকায় কোনো সদস্য পাওয়া যায়নি/i)).toBeVisible();
+    await page.getByRole('button', { name: /ফিল্টার রিসেট|সকল সদস্য দেখুন/i }).first().click();
+    await expect(page.getByTestId('committee-grouped-hierarchy')).toBeVisible();
+
+    // Toggle flat list and back to area-grouped view
+    await page.locator('#committee-group-flat-btn').click();
+    await expect(page.getByTestId('committee-grouped-hierarchy')).toHaveCount(0);
+    await page.locator('#committee-group-location-btn').click();
+    await expect(page.getByTestId('committee-grouped-hierarchy')).toBeVisible();
 
     // Navigate to Contact page & verify updated Head Office address + Google Map embed
     await page.goto('/contact', { waitUntil: 'domcontentloaded' });
@@ -164,15 +183,21 @@ test.describe('BLHRSF Web Application Comprehensive Playwright Tests', () => {
 
     const qrImg = page.locator('img[alt*="QR Code"]').first();
     await expect(qrImg).toBeVisible();
+    const cm1QrSrc = await qrImg.getAttribute('src');
+    expect(cm1QrSrc).toBeTruthy();
+    await expect(page.locator('#member-verification-modal').getByText('http://localhost:3000/').first()).toBeVisible();
+    await expect(page.locator('#member-verification-modal').getByText('?member=')).toHaveCount(0);
 
     await page.locator('#close-member-verification-btn').click();
     await page.waitForTimeout(300);
 
-    // 2. Test deep link for Secretary General (cm-4)
+    // 2. Test deep link for Secretary General (cm-4) has the EXACT SAME universal QR code
     await page.goto('/?member=cm-4');
     await expect(page.locator('#member-verification-modal')).toBeVisible();
     await expect(page.getByText('অ্যাড. মোঃ শাহারীফ হোসেন').first()).toBeVisible();
     await expect(page.getByText(/BLHRSF-CEC-004/i).first()).toBeVisible();
+    const cm4QrSrc = await page.locator('img[alt*="QR Code"]').first().getAttribute('src');
+    expect(cm4QrSrc).toBe(cm1QrSrc);
 
     await page.locator('#close-member-verification-btn').click();
     await expect(page.locator('#member-verification-modal')).toBeHidden();
@@ -216,6 +241,20 @@ test.describe('BLHRSF Web Application Comprehensive Playwright Tests', () => {
       });
       expect(brokenImgs, `Broken images on ${route}`).toEqual([]);
     }
+
+    // Verify /apply-membership supports human rights activists and all professions
+    await page.goto('/apply-membership', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('button', { name: /সাধারণ সদস্য \/ মানবাধিকার কর্মী/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /জেলা \/ উপজেলা নির্বাহী সদস্য/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /প্যানেল আইনজীবী.*সুপ্রিম কোর্ট/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /কেন্দ্রীয় কার্যনির্বাহী পরিষদ/i })).toBeVisible();
+    await expect(page.getByText('আইনি অভিজ্ঞতা ও বিশেষায়িত ক্ষেত্র')).toBeVisible();
+    await page.getByRole('button', { name: /সাধারণ সদস্য \/ মানবাধিকার কর্মী/i }).click();
+    const profSelect = page.locator('select').filter({ hasText: 'পেশা নির্বাচন করুন' }).first();
+    await profSelect.selectOption('মানবাধিকার কর্মী ও সমাজকর্মী');
+    await expect(page.getByText('পেশাগত, সামাজিক ও স্বেচ্ছাসেবী কাজের অভিজ্ঞতা')).toBeVisible();
+    await profSelect.selectOption('অন্যান্য');
+    await expect(page.getByText('আপনার পেশা উল্লেখ করুন')).toBeVisible();
 
     // Check zero horizontal overflow on home mobile viewport
     await page.goto('/');

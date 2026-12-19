@@ -637,10 +637,10 @@ export async function generateOfficialIdCardPdf({
   ctx.textAlign = 'center';
   ctx.fillStyle = '#0f172a';
   ctx.font = `800 14px ${fontMono}`;
-  ctx.fillText('Scan QR to Verify', qrX + qrSize / 2, qrY + qrSize + 28);
+  ctx.fillText('Scan for Home Page', qrX + qrSize / 2, qrY + qrSize + 28);
   ctx.fillStyle = '#64748b';
   ctx.font = `600 12.5px ${fontBengali}`;
-  ctx.fillText('মোবাইল ক্যামেরায় যাচাই করুন', qrX + qrSize / 2, qrY + qrSize + 50);
+  ctx.fillText('হোম পেজ দেখতে স্ক্যান করুন', qrX + qrSize / 2, qrY + qrSize + 50);
 
   // Right Column: Chairman Authority Block
   const authX = rightCardX + 254;

@@ -25,9 +25,9 @@ import { Language, CommitteeMember } from '../types';
 import { centralCommitteeMembers } from '../data/committee';
 import { OfficialLogo } from './OfficialLogo';
 import { OfficialIdCardPair } from './OfficialIdCardPair';
-import { getMemberCode, getMemberVerificationUrl } from '../utils/memberUtils';
+import { getMemberCode, getMemberVerificationUrl, getUniversalHomeUrl } from '../utils/memberUtils';
 
-export { getMemberCode, getMemberVerificationUrl };
+export { getMemberCode, getMemberVerificationUrl, getUniversalHomeUrl };
 
 interface MemberVerificationModalProps {
   member?: CommitteeMember | null;
@@ -74,12 +74,10 @@ export const MemberVerificationModal: React.FC<MemberVerificationModalProps> = (
     setAvatarLoadError(false);
   }, [currentMember?.id, currentMember?.avatarUrl]);
 
-  // Generate QR Code whenever currentMember changes
+  // Generate one universal QR Code pointing to the home page for everyone
   useEffect(() => {
-    if (!currentMember) return;
-
-    const verifyUrl = getMemberVerificationUrl(currentMember.id);
-    QRCode.toDataURL(verifyUrl, {
+    const universalHomeUrl = getUniversalHomeUrl();
+    QRCode.toDataURL(universalHomeUrl, {
       width: 400,
       margin: 2,
       color: {
@@ -94,7 +92,7 @@ export const MemberVerificationModal: React.FC<MemberVerificationModalProps> = (
       .catch((err) => {
         console.error('Failed to generate QR code', err);
       });
-  }, [currentMember?.id]);
+  }, []);
 
   // Keyboard close on Escape
   useEffect(() => {
@@ -119,7 +117,7 @@ export const MemberVerificationModal: React.FC<MemberVerificationModalProps> = (
   if (!isOpen || !currentMember) return null;
 
   const memberCode = getMemberCode(currentMember);
-  const verifyUrl = getMemberVerificationUrl(currentMember.id);
+  const verifyUrl = getUniversalHomeUrl();
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(verifyUrl);
@@ -137,7 +135,7 @@ export const MemberVerificationModal: React.FC<MemberVerificationModalProps> = (
     if (!qrDataUrl) return;
     const a = document.createElement('a');
     a.href = qrDataUrl;
-    a.download = `${memberCode}-${currentMember.name.en.replace(/\s+/g, '_')}-QR.png`;
+    a.download = 'BLHRSF-Universal-Home-QR.png';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -309,7 +307,7 @@ export const MemberVerificationModal: React.FC<MemberVerificationModalProps> = (
           <div className="bg-neutral-50 border-b border-neutral-200 p-4 space-y-3 flex-shrink-0 animate-in slide-in-from-top duration-150">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-neutral-700">
-                {language === 'bn' ? 'কেন্দ্রীয় কমিটির যেকোনো সদস্যের QR কোড ও তথ্য দেখতে নির্বাচন করুন:' : 'Select any member to view their unique QR code and verified record:'}
+                {language === 'bn' ? 'কেন্দ্রীয় কমিটির যেকোনো সদস্যের পরিচয়পত্র ও তথ্য দেখতে নির্বাচন করুন:' : 'Select any member to view their digital ID card and verified record:'}
               </span>
               <button
                 onClick={() => setShowMemberPicker(false)}
@@ -413,8 +411,8 @@ export const MemberVerificationModal: React.FC<MemberVerificationModalProps> = (
                   </div>
                   <p className="text-xs text-emerald-800 mt-0.5 leading-relaxed">
                     {language === 'bn' 
-                      ? 'এই কিউআর কোড এবং সদস্য প্রোফাইলটি বাংলাদেশ লিগ্যাল এইড অ্যান্ড হিউম্যান রাইটস সার্ভিসেস ফাউন্ডেশনের অফিসিয়াল ডাটাবেজ থেকে রিয়েল-টাইমে যাচাইকৃত।' 
-                      : 'This unique QR code and credentials are authenticated directly against the BLHRSF Central Roster.'}
+                      ? 'এই সদস্য প্রোফাইলটি বাংলাদেশ লিগ্যাল এইড অ্যান্ড হিউম্যান রাইটস সার্ভিসেস ফাউন্ডেশনের অফিসিয়াল ডাটাবেজ থেকে যাচাইকৃত। সবার জন্য একই ইউনিভার্সাল QR কোড হোম পেজে নিয়ে যাবে।' 
+                      : 'This member profile is authenticated against the BLHRSF Central Roster. One universal QR code opens the home page for everyone.'}
                   </p>
                 </div>
               </div>
@@ -424,7 +422,7 @@ export const MemberVerificationModal: React.FC<MemberVerificationModalProps> = (
                 className="px-3.5 py-2 bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 rounded-lg text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 flex-shrink-0 cursor-pointer"
               >
                 {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5 text-emerald-700" />}
-                <span>{copied ? (language === 'bn' ? 'লিংক কপি হয়েছে!' : 'Link Copied!') : (language === 'bn' ? 'ভেরিফিকেশন লিংক কপি' : 'Copy Verify Link')}</span>
+                <span>{copied ? (language === 'bn' ? 'হোম পেজ লিংক কপি হয়েছে!' : 'Home Link Copied!') : (language === 'bn' ? 'হোম পেজ লিংক কপি' : 'Copy Home Link')}</span>
               </button>
             </div>
           )}
@@ -620,15 +618,15 @@ export const MemberVerificationModal: React.FC<MemberVerificationModalProps> = (
               </div>
             </div>
 
-            {/* Right Column: Unique Scannable QR Code & Actions (5 Cols) */}
+            {/* Right Column: Universal Scannable QR Code & Actions (5 Cols) */}
             <div className="md:col-span-5 bg-white rounded-2xl border-2 border-neutral-200 shadow-sm p-5 sm:p-6 flex flex-col items-center text-center space-y-4">
               <div className="w-full pb-3 border-b border-neutral-200">
                 <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-neutral-800">
                   <QrCode className="w-4 h-4 text-[#c8102e]" />
-                  <span>{language === 'bn' ? 'সদস্যের নিজস্ব ডিজিটাল QR কোড' : 'Dedicated Member QR Code'}</span>
+                  <span>{language === 'bn' ? 'ইউনিভার্সাল হোম পেজ QR কোড' : 'Universal Home Page QR Code'}</span>
                 </div>
                 <p className="text-[11px] text-neutral-500 mt-0.5">
-                  {language === 'bn' ? 'যেকোনো মোবাইল ক্যামেরা দিয়ে সরাসরি স্ক্যান করুন' : 'Scan with any smartphone camera to open & verify'}
+                  {language === 'bn' ? 'সবার জন্য একই QR কোড — স্ক্যান করলেই সরাসরি হোম পেজে নিয়ে যাবে' : 'Same QR code for everyone — scans directly to the home page'}
                 </p>
               </div>
 
@@ -637,7 +635,7 @@ export const MemberVerificationModal: React.FC<MemberVerificationModalProps> = (
                 {qrDataUrl ? (
                   <img
                     src={qrDataUrl}
-                    alt={`QR Code for ${currentMember.name.en}`}
+                    alt="BLHRSF Universal Home Page QR Code"
                     className="w-48 h-48 sm:w-56 sm:h-56 object-contain rounded-lg"
                   />
                 ) : (
@@ -677,7 +675,7 @@ export const MemberVerificationModal: React.FC<MemberVerificationModalProps> = (
                   className="w-full py-2.5 px-4 bg-neutral-100 hover:bg-neutral-200 text-neutral-800 rounded-xl text-xs font-bold transition-all border border-neutral-300 flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Share2 className="w-4 h-4 text-neutral-700" />}
-                  <span>{copied ? (language === 'bn' ? 'লিংক সফলভাবে কপি হয়েছে!' : 'Link Copied to Clipboard!') : (language === 'bn' ? 'শেয়ার / ভেরিফিকেশন লিংক কপি' : 'Share / Copy Verification Link')}</span>
+                  <span>{copied ? (language === 'bn' ? 'হোম পেজ লিংক কপি হয়েছে!' : 'Home Link Copied!') : (language === 'bn' ? 'শেয়ার / হোম পেজ লিংক কপি' : 'Share / Copy Home Page Link')}</span>
                 </button>
 
                 <button
@@ -719,8 +717,8 @@ export const MemberVerificationModal: React.FC<MemberVerificationModalProps> = (
                 </strong>
                 <p className="text-[10px] text-amber-950 leading-relaxed">
                   {language === 'bn'
-                    ? '১. যেকোনো অ্যান্ড্রয়েড বা আইফোনের ক্যামেরা খুলুন। ২. এই কিউআর কোডটির ওপর ক্যামেরা তাক করুন। ৩. প্রদর্শিত নোটিফিকেশন লিংকে ক্লিক করলে তাৎক্ষণিক এই ওয়েবসাইটে এসে এই সদস্যের পূর্ণাঙ্গ পরিচয় ও বৈধতা নিশ্চিত হবে।'
-                    : '1. Open standard Camera or QR app on any phone. 2. Point camera at this QR code. 3. Tap the link to open this website and immediately verify member details.'}
+                    ? '১. যেকোনো অ্যান্ড্রয়েড বা আইফোনের ক্যামেরা খুলুন। ২. এই ইউনিভার্সাল কিউআর কোডটির ওপর ক্যামেরা তাক করুন। ৩. প্রদর্শিত লিংকে ক্লিক করলে সরাসরি BLHRSF ওয়েবসাইটের হোম পেজ ওপেন হবে (সকল সদস্যের কার্ডের জন্য একই QR কোড)।'
+                    : '1. Open standard Camera or QR app on any phone. 2. Point camera at this universal QR code. 3. Tap the link to open the BLHRSF home page directly (same QR code for every member card).'}
                 </p>
               </div>
             </div>
