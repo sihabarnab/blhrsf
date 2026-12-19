@@ -218,6 +218,16 @@
           "description": "Official contact phone number",
           "maxLength": 30
         },
+        "nid": {
+          "type": "string",
+          "description": "National ID number",
+          "maxLength": 30
+        },
+        "bloodGroup": {
+          "type": "string",
+          "description": "Member blood group (e.g. A+, O+, AB-)",
+          "maxLength": 10
+        },
         "email": {
           "type": "string",
           "description": "Official contact email",
@@ -335,6 +345,11 @@
           "type": "string",
           "description": "National ID or Passport number",
           "maxLength": 30
+        },
+        "bloodGroup": {
+          "type": "string",
+          "description": "Applicant blood group (e.g. A+, O+, AB-)",
+          "maxLength": 10
         },
         "profession": {
           "type": "string",

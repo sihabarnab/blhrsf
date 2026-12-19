@@ -143,7 +143,7 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'id', 'rank', 'nameBn', 'nameEn', 'designationBn', 'designationEn',
-          'memberCode', 'status', 'category', 'mobile', 'email', 'avatarUrl', 'location', 'removedAt'
+          'memberCode', 'status', 'category', 'mobile', 'nid', 'bloodGroup', 'email', 'avatarUrl', 'location', 'removedAt'
         ]) &&
         data.id is string && data.id.size() >= 1 && data.id.size() <= 64 &&
         data.rank is number && data.rank >= 1 && data.rank <= 9999 &&
@@ -155,6 +155,8 @@ service cloud.firestore {
         data.status in ['active', 'honorary', 'leave', 'removed', 'inactive'] &&
         isOptionalString(data, 'category', 64) &&
         isOptionalString(data, 'mobile', 30) &&
+        isOptionalString(data, 'nid', 30) &&
+        isOptionalString(data, 'bloodGroup', 10) &&
         isOptionalString(data, 'email', 100) &&
         isOptionalString(data, 'avatarUrl', 105000) &&
         isOptionalString(data, 'location', 150) &&
@@ -175,7 +177,7 @@ service cloud.firestore {
           'profession', 'membershipType', 'division', 'district', 'status', 'submittedAt'
         ]) &&
         data.keys().hasOnly([
-          'applicationId', 'fullNameBn', 'fullNameEn', 'phone', 'email', 'nid',
+          'applicationId', 'fullNameBn', 'fullNameEn', 'phone', 'email', 'nid', 'bloodGroup',
           'profession', 'membershipType', 'division', 'district', 'experience',
           'motivation', 'avatarUrl', 'status', 'submittedAt',
           'approvedAt', 'assignedMemberCode', 'assignedDesignation'
@@ -186,6 +188,7 @@ service cloud.firestore {
         data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 30 &&
         isOptionalString(data, 'email', 100) &&
         data.nid is string && data.nid.size() >= 4 && data.nid.size() <= 30 &&
+        isOptionalString(data, 'bloodGroup', 10) &&
         data.profession is string && data.profession.size() >= 2 && data.profession.size() <= 100 &&
         data.membershipType in ['central_committee', 'panel_lawyer', 'district_executive', 'general_member'] &&
         data.division is string && data.division.size() >= 2 && data.division.size() <= 50 &&

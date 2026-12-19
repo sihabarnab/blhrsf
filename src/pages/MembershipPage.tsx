@@ -36,6 +36,7 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [nid, setNid] = useState('');
+  const [bloodGroup, setBloodGroup] = useState('');
   const [profession, setProfession] = useState('আইনজীবী / এডভোকেট');
   const [division, setDivision] = useState<BangladeshDivision>('Dhaka');
   const [district, setDistrict] = useState('ঢাকা');
@@ -115,6 +116,7 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
         phone,
         ...(email.trim() ? { email: email.trim() } : {}),
         nid,
+        ...(bloodGroup ? { bloodGroup } : {}),
         profession,
         membershipType,
         division,
@@ -144,6 +146,7 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
     setPhone('');
     setEmail('');
     setNid('');
+    setBloodGroup('');
     setExperience('');
     setMotivation('');
     setIsAgreed(false);
@@ -422,6 +425,26 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
                     placeholder="০১৭XXXXXXXX"
                     className="w-full border border-neutral-300 rounded-lg p-2.5 font-mono"
                   />
+                </div>
+
+                <div>
+                  <label className="font-semibold text-neutral-700 block mb-1">রক্তের গ্রুপ (Blood Group) *</label>
+                  <select
+                    required
+                    value={bloodGroup}
+                    onChange={(e) => setBloodGroup(e.target.value)}
+                    className="w-full border border-neutral-300 rounded-lg p-2.5 bg-white font-semibold"
+                  >
+                    <option value="">রক্তের গ্রুপ নির্বাচন করুন</option>
+                    <option value="A+">A+ (এ পজিটিভ)</option>
+                    <option value="A-">A- (এ নেগেটিভ)</option>
+                    <option value="B+">B+ (বি পজিটিভ)</option>
+                    <option value="B-">B- (বি নেগেটিভ)</option>
+                    <option value="AB+">AB+ (এবি পজিটিভ)</option>
+                    <option value="AB-">AB- (এবি নেগেটিভ)</option>
+                    <option value="O+">O+ (ও পজিটিভ)</option>
+                    <option value="O-">O- (ও নেগেটিভ)</option>
+                  </select>
                 </div>
 
                 <div>

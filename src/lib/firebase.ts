@@ -1022,6 +1022,8 @@ export async function fetchAllCommitteeMembersFromFirebase(): Promise<CommitteeM
         category: (data.category as any) || 'executive_members',
         avatarUrl: data.avatarUrl,
         phone: data.mobile || data.phone,
+        nid: data.nid,
+        bloodGroup: data.bloodGroup,
         email: data.email,
         location: data.location,
         memberCode: data.memberCode,
@@ -1052,10 +1054,12 @@ export async function saveCommitteeMemberToFirebase(member: CommitteeMember): Pr
       memberCode: member.memberCode || `BLHRSF-CEC-${member.rank.toString().padStart(3, '0')}`,
       status: member.status || 'active',
       category: member.category || 'executive_members',
-      ...(member.phone ? { mobile: member.phone } : {}),
-      ...(member.email ? { email: member.email } : {}),
+      ...(member.phone?.trim() ? { mobile: member.phone.trim().slice(0, 30) } : {}),
+      ...(member.nid?.trim() ? { nid: member.nid.trim().slice(0, 30) } : {}),
+      ...(member.bloodGroup?.trim() ? { bloodGroup: member.bloodGroup.trim().slice(0, 10) } : {}),
+      ...(member.email?.trim() ? { email: member.email.trim().slice(0, 100) } : {}),
       ...(member.avatarUrl ? { avatarUrl: member.avatarUrl } : {}),
-      ...(member.location ? { location: member.location } : {}),
+      ...(member.location?.trim() ? { location: member.location.trim().slice(0, 150) } : {}),
     });
     return true;
   } catch (error) {
@@ -1122,6 +1126,8 @@ export function subscribeToLiveCommitteeMembers(
               category: (data.category as any) || 'executive_members',
               avatarUrl: data.avatarUrl,
               phone: data.mobile || data.phone,
+              nid: data.nid,
+              bloodGroup: data.bloodGroup,
               email: data.email,
               location: data.location,
               memberCode: data.memberCode,

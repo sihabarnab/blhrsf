@@ -151,7 +151,18 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
   const [directDesigBn, setDirectDesigBn] = useState('');
   const [directDesigEn, setDirectDesigEn] = useState('');
   const [directPhone, setDirectPhone] = useState('');
+  const [directNid, setDirectNid] = useState('');
+  const [directBloodGroup, setDirectBloodGroup] = useState('');
   const [directEmail, setDirectEmail] = useState('');
+
+  // Edit Existing Committee Member State (for updating Mobile, NID, Blood Group, Location)
+  const [editingMember, setEditingMember] = useState<CommitteeMember | null>(null);
+  const [editPhone, setEditPhone] = useState('');
+  const [editNid, setEditNid] = useState('');
+  const [editBloodGroup, setEditBloodGroup] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editLocation, setEditLocation] = useState('');
+  const [isSavingMemberEdit, setIsSavingMemberEdit] = useState(false);
 
   // Live Verification Tool state
   const [verifyTrackingInput, setVerifyTrackingInput] = useState('BLHRSF-2026-DHK-001');
@@ -553,6 +564,8 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
         },
         category: approvalCategory,
         phone: selectedMembershipForApproval.phone,
+        nid: selectedMembershipForApproval.nid,
+        ...(selectedMembershipForApproval.bloodGroup ? { bloodGroup: selectedMembershipForApproval.bloodGroup } : {}),
         email: selectedMembershipForApproval.email,
         location: `${selectedMembershipForApproval.district}, Bangladesh`,
         avatarUrl: selectedMembershipForApproval.avatarUrl,
@@ -636,6 +649,8 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
         },
         category: (newDirectMember.category as any) || 'executive_members',
         phone: directPhone.trim(),
+        ...(directNid.trim() ? { nid: directNid.trim() } : {}),
+        ...(directBloodGroup ? { bloodGroup: directBloodGroup } : {}),
         email: directEmail.trim(),
         location: 'Dhaka, Bangladesh',
         memberCode: `BLHRSF-CEC-${rank.toString().padStart(3, '0')}`,
@@ -651,12 +666,53 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
         setDirectDesigBn('');
         setDirectDesigEn('');
         setDirectPhone('');
+        setDirectNid('');
+        setDirectBloodGroup('');
         setDirectEmail('');
         await loadDashboardData();
       }
     } catch (err) {
       console.error('Direct member creation error:', err);
       showToast('সদস্য তৈরিতে সমস্যা হয়েছে।');
+    }
+  };
+
+  // Open Edit Modal for Existing Member (Blood Group, NID, Mobile, Location)
+  const handleOpenEditMember = (member: CommitteeMember) => {
+    setEditingMember(member);
+    setEditPhone(member.phone || '');
+    setEditNid(member.nid || '');
+    setEditBloodGroup(member.bloodGroup || '');
+    setEditEmail(member.email || '');
+    setEditLocation(member.location || 'Dhaka, Bangladesh');
+  };
+
+  const handleSaveMemberEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingMember || isSavingMemberEdit) return;
+    setIsSavingMemberEdit(true);
+    try {
+      const updatedMember: CommitteeMember = {
+        ...editingMember,
+        phone: editPhone.trim() || undefined,
+        nid: editNid.trim() || undefined,
+        bloodGroup: editBloodGroup || undefined,
+        email: editEmail.trim() || undefined,
+        location: editLocation.trim() || 'Dhaka, Bangladesh',
+      };
+      const ok = await saveCommitteeMemberToFirebase(updatedMember);
+      if (ok) {
+        showToast(`${updatedMember.name.bn}-এর তথ্য (NID / মোবাইল / রক্তের গ্রুপ) আপডেট হয়েছে!`);
+        setEditingMember(null);
+        await loadDashboardData();
+      } else {
+        showToast('সদস্যের তথ্য আপডেটে সমস্যা হয়েছে। গুগল অ্যাডমিন সাইন-ইন নিশ্চিত করুন।');
+      }
+    } catch (err) {
+      console.error('Member edit error:', err);
+      showToast('তথ্য সংরক্ষণে ত্রুটি হয়েছে।');
+    } finally {
+      setIsSavingMemberEdit(false);
     }
   };
 
@@ -1625,19 +1681,39 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                                     {member.designation.en} • ক্রম: #{member.rank}
                                   </div>
                                   {member.phone && (
-                                    <div className="text-[11px] text-neutral-600 flex items-center gap-1 mt-1">
+                                    <div className="text-[11px] text-neutral-600 flex items-center gap-1 mt-1 font-mono">
                                       <Phone className="w-3 h-3 text-neutral-400" />
                                       <span>{member.phone}</span>
+                                    </div>
+                                  )}
+                                  {(member.bloodGroup || member.nid) && (
+                                    <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[10px]">
+                                      {member.bloodGroup && (
+                                        <span className="px-1.5 py-0.5 rounded bg-red-50 text-[#c8102e] border border-red-200 font-bold font-mono">
+                                          Blood: {member.bloodGroup}
+                                        </span>
+                                      )}
+                                      {member.nid && (
+                                        <span className="px-1.5 py-0.5 rounded bg-white text-neutral-700 border border-neutral-200 font-mono">
+                                          NID: {member.nid}
+                                        </span>
+                                      )}
                                     </div>
                                   )}
                                 </div>
                               </div>
 
-                              {/* Card Actions: Remove or Reactivate */}
-                              <div className="pt-3 mt-3 border-t border-neutral-100 flex items-center justify-between">
-                                <span className="text-[11px] text-neutral-500 capitalize">
-                                  {member.category.replace('_', ' ')}
-                                </span>
+                              {/* Card Actions: Edit, Remove or Reactivate */}
+                              <div className="pt-3 mt-3 border-t border-neutral-100 flex items-center justify-between gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEditMember(member)}
+                                  className="bg-neutral-100 hover:bg-neutral-200 text-neutral-800 text-xs font-semibold px-2.5 py-1 rounded border border-neutral-200 transition-colors flex items-center gap-1 cursor-pointer"
+                                  title="আইডি কার্ডের তথ্য (মোবাইল, NID, রক্তের গ্রুপ) সংশোধন করুন"
+                                >
+                                  <Edit3 className="w-3 h-3" />
+                                  <span>সংশোধন</span>
+                                </button>
 
                                 {member.status === 'removed' ? (
                                   <button
@@ -1763,7 +1839,10 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                             <div className="space-y-1">
                               <span className="font-bold text-neutral-800 block">আবেদনকারীর প্রোফাইল:</span>
                               <p>পেশা: {selectedMembershipForApproval.profession} • জেলা: {selectedMembershipForApproval.district}</p>
-                              <p>ফোন: {selectedMembershipForApproval.phone} • এনআইডি: {selectedMembershipForApproval.nid}</p>
+                              <p>
+                                ফোন: {selectedMembershipForApproval.phone} • এনআইডি: {selectedMembershipForApproval.nid}
+                                {selectedMembershipForApproval.bloodGroup ? ` • রক্তের গ্রুপ: ${selectedMembershipForApproval.bloodGroup}` : ''}
+                              </p>
                             </div>
                           </div>
                         </div>
@@ -1893,6 +1972,37 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                               />
                             </div>
                             <div>
+                              <label className="font-semibold text-neutral-700 block mb-1">এনআইডি (NID) নম্বর:</label>
+                              <input 
+                                type="text"
+                                value={directNid}
+                                onChange={(e) => setDirectNid(e.target.value)}
+                                placeholder="১০ বা ১৭ ডিজিট"
+                                className="w-full border border-neutral-300 rounded p-2 text-xs font-mono"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-3">
+                            <div>
+                              <label className="font-semibold text-neutral-700 block mb-1">রক্তের গ্রুপ (Blood Group):</label>
+                              <select
+                                value={directBloodGroup}
+                                onChange={(e) => setDirectBloodGroup(e.target.value)}
+                                className="w-full border border-neutral-300 rounded p-2 text-xs bg-white"
+                              >
+                                <option value="">নির্বাচন করুন</option>
+                                <option value="A+">A+</option>
+                                <option value="A-">A-</option>
+                                <option value="B+">B+</option>
+                                <option value="B-">B-</option>
+                                <option value="AB+">AB+</option>
+                                <option value="AB-">AB-</option>
+                                <option value="O+">O+</option>
+                                <option value="O-">O-</option>
+                              </select>
+                            </div>
+                            <div>
                               <label className="font-semibold text-neutral-700 block mb-1">ইমেইল:</label>
                               <input 
                                 type="email"
@@ -1918,6 +2028,116 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                               className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-1.5 rounded text-xs font-bold shadow"
                             >
                               কমিটিতে যুক্ত করুন
+                            </button>
+                          </div>
+                        </form>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* EDIT EXISTING MEMBER CREDENTIALS MODAL (Blood Group, NID, Mobile, Location) */}
+                  {editingMember && (
+                    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+                      <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl border border-neutral-200 space-y-4 animate-in fade-in zoom-in-95">
+                        <div className="flex items-center justify-between border-b pb-3">
+                          <div>
+                            <h3 className="text-sm font-bold text-neutral-900">
+                              সদস্যের আইডি কার্ড তথ্য সংশোধন
+                            </h3>
+                            <p className="text-[11px] text-neutral-500">
+                              {editingMember.name.bn} • {editingMember.memberCode || `BLHRSF-CEC-${editingMember.rank.toString().padStart(3, '0')}`}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => !isSavingMemberEdit && setEditingMember(null)}
+                            className="p-1 hover:bg-neutral-100 rounded cursor-pointer"
+                          >
+                            <X className="w-5 h-5" />
+                          </button>
+                        </div>
+
+                        <form onSubmit={handleSaveMemberEdit} className="space-y-3 text-xs">
+                          <div className="grid grid-cols-2 gap-3">
+                            <div>
+                              <label className="font-semibold text-neutral-700 block mb-1">রক্তের গ্রুপ:</label>
+                              <select
+                                value={editBloodGroup}
+                                onChange={(e) => setEditBloodGroup(e.target.value)}
+                                className="w-full border border-neutral-300 rounded p-2 text-xs bg-white font-semibold"
+                              >
+                                <option value="">নির্বাচন করুন</option>
+                                <option value="A+">A+</option>
+                                <option value="A-">A-</option>
+                                <option value="B+">B+</option>
+                                <option value="B-">B-</option>
+                                <option value="AB+">AB+</option>
+                                <option value="AB-">AB-</option>
+                                <option value="O+">O+</option>
+                                <option value="O-">O-</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label className="font-semibold text-neutral-700 block mb-1">মোবাইল নম্বর:</label>
+                              <input
+                                type="tel"
+                                value={editPhone}
+                                onChange={(e) => setEditPhone(e.target.value)}
+                                placeholder="০১৭XXXXXXXX"
+                                className="w-full border border-neutral-300 rounded p-2 text-xs font-mono"
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="font-semibold text-neutral-700 block mb-1">জাতীয় পরিচয়পত্র (NID) নম্বর:</label>
+                            <input
+                              type="text"
+                              value={editNid}
+                              onChange={(e) => setEditNid(e.target.value)}
+                              placeholder="১০, ১৩ বা ১৭ ডিজিট"
+                              className="w-full border border-neutral-300 rounded p-2 text-xs font-mono"
+                            />
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-3">
+                            <div>
+                              <label className="font-semibold text-neutral-700 block mb-1">ইমেইল:</label>
+                              <input
+                                type="email"
+                                value={editEmail}
+                                onChange={(e) => setEditEmail(e.target.value)}
+                                placeholder="member@blhrsf.bd"
+                                className="w-full border border-neutral-300 rounded p-2 text-xs"
+                              />
+                            </div>
+                            <div>
+                              <label className="font-semibold text-neutral-700 block mb-1">কর্মস্থল / অবস্থান:</label>
+                              <input
+                                type="text"
+                                value={editLocation}
+                                onChange={(e) => setEditLocation(e.target.value)}
+                                placeholder="Dhaka, Bangladesh"
+                                className="w-full border border-neutral-300 rounded p-2 text-xs"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="pt-3 border-t flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setEditingMember(null)}
+                              className="px-3.5 py-1.5 rounded text-xs font-semibold text-neutral-600 hover:bg-neutral-100 cursor-pointer"
+                            >
+                              বাতিল
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={isSavingMemberEdit}
+                              className="bg-[#c8102e] hover:bg-[#a50d24] text-white px-4 py-1.5 rounded text-xs font-bold shadow flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                            >
+                              <Save className="w-3.5 h-3.5" />
+                              <span>{isSavingMemberEdit ? 'সংরক্ষণ হচ্ছে...' : 'তথ্য সংরক্ষণ করুন'}</span>
                             </button>
                           </div>
                         </form>

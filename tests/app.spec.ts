@@ -148,6 +148,19 @@ test.describe('BLHRSF Web Application Comprehensive Playwright Tests', () => {
 
     await expect(page.getByText('অ্যাড. ইব্রাহীম খলিল মজুমদার').first()).toBeVisible();
     await expect(page.getByText(/BLHRSF-CEC-001/i).first()).toBeVisible();
+    await expect(page.locator('#member-verification-modal').getByText(/রক্তের গ্রুপ|Blood Group/i)).toHaveCount(0);
+    await expect(page.getByText(/জাতীয় পরিচয়পত্র \(NID\)|NID Number/i).first()).toBeVisible();
+    await expect(page.getByText(/মোবাইল নম্বর|Mobile Number/i).first()).toBeVisible();
+    await expect(page.locator('#member-verification-modal').getByText(/২০২৬-২০২৭|2026-2027/).first()).toBeVisible();
+    await expect(page.locator('#member-verification-modal').getByText(/২০২৬-২০২৮|2026-2028/)).toHaveCount(0);
+    await expect(page.locator('#member-verification-modal').getByText('DIGITAL QR VERIFICATION').first()).toBeVisible();
+    await expect(page.locator('#member-verification-modal').getByText(/Reg No\. S-10428 of 09/i).first()).toBeVisible();
+    await expect(page.locator('#member-verification-modal').getByText('ibrahimkhaliladvocate@gmail.com').first()).toBeVisible();
+    await expect(page.locator('#member-verification-modal').getByText('If Found Please Return to It:').first()).toBeVisible();
+    const sigImg = page.locator('#member-verification-modal img[alt="Chairman Signature"]').first();
+    await expect(sigImg).toBeVisible();
+    const sigWidth = await sigImg.evaluate((el: HTMLImageElement) => el.naturalWidth);
+    expect(sigWidth).toBeGreaterThan(0);
 
     const qrImg = page.locator('img[alt*="QR Code"]').first();
     await expect(qrImg).toBeVisible();

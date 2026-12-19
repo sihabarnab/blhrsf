@@ -69,11 +69,29 @@ function drawCoverImage(
   ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
 }
 
+function drawContainImage(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  boxX: number,
+  boxY: number,
+  boxW: number,
+  boxH: number
+) {
+  const iw = img.naturalWidth || img.width || 1;
+  const ih = img.naturalHeight || img.height || 1;
+  const scale = Math.min(boxW / iw, boxH / ih);
+  const drawW = iw * scale;
+  const drawH = ih * scale;
+  const drawX = boxX + (boxW - drawW) / 2;
+  const drawY = boxY + (boxH - drawH) / 2;
+  ctx.drawImage(img, drawX, drawY, drawW, drawH);
+}
+
 function getWrappedLines(
   ctx: CanvasRenderingContext2D,
   text: string,
   maxWidth: number,
-  maxLines = 2
+  maxLines = 3
 ): string[] {
   const words = text.trim().split(/\s+/);
   const lines: string[] = [];
@@ -102,7 +120,7 @@ function drawWrappedCenteredText(
   startY: number,
   maxWidth: number,
   lineHeight: number,
-  maxLines = 2
+  maxLines = 3
 ): number {
   const lines = getWrappedLines(ctx, text, maxWidth, maxLines);
   lines.forEach((line, idx) => {
@@ -151,6 +169,7 @@ export async function generateOfficialIdCardPdf({
   let logoImg: HTMLImageElement | null = null;
   let avatarImg: HTMLImageElement | null = null;
   let qrImg: HTMLImageElement | null = null;
+  let signatureImg: HTMLImageElement | null = null;
 
   try {
     logoImg = await loadImage('/assets/aistudio/logo_2df543a2.png');
@@ -160,6 +179,12 @@ export async function generateOfficialIdCardPdf({
     } catch {
       logoImg = null;
     }
+  }
+
+  try {
+    signatureImg = await loadImage('/assets/chairman-signature.png');
+  } catch {
+    signatureImg = null;
   }
 
   if (member.avatarUrl) {
@@ -208,7 +233,7 @@ export async function generateOfficialIdCardPdf({
   ctx.fillStyle = '#64748b';
   ctx.textAlign = 'right';
   ctx.font = `600 18px ${fontBengali}`;
-  ctx.fillText('Reg No: S-12884  •  Status: Active', W - marginX, 162);
+  ctx.fillText('Reg No. S-10428 of 09  •  Status: Active', W - marginX, 162);
 
   // Divider line
   ctx.strokeStyle = '#111827';
@@ -236,12 +261,12 @@ export async function generateOfficialIdCardPdf({
 
   // 2. Cards Geometry (Side-by-Side Portrait ID Cards)
   const cardW = 580;
-  const cardH = 930;
+  const cardH = 985;
   const gap = 90;
   const totalCardsW = cardW * 2 + gap;
   const leftCardX = (W - totalCardsW) / 2;
   const rightCardX = leftCardX + cardW + gap;
-  const cardY = 365;
+  const cardY = 345;
 
   // Labels above cards
   ctx.fillStyle = '#475569';
@@ -262,7 +287,7 @@ export async function generateOfficialIdCardPdf({
   ctx.restore();
 
   // ========================
-  // FRONT SIDE CARD
+  // FRONT SIDE CARD (Crimson & Gold Design)
   // ========================
   ctx.save();
   drawRoundedRectPath(ctx, leftCardX, cardY, cardW, cardH, 22);
@@ -314,17 +339,17 @@ export async function generateOfficialIdCardPdf({
   ctx.fillText('রাইটস সার্ভিসেস ফাউন্ডেশন', leftCardX + 122, cardY + 148);
 
   // Member Portrait Photo Frame
-  const photoSize = 205;
+  const photoSize = 184;
   const photoX = leftCardX + (cardW - photoSize) / 2;
-  const photoY = cardY + 214;
+  const photoY = cardY + 196;
 
   // Gold border outer box
   ctx.fillStyle = '#f59e0b';
-  drawRoundedRectPath(ctx, photoX - 6, photoY - 6, photoSize + 12, photoSize + 12, 26);
+  drawRoundedRectPath(ctx, photoX - 6, photoY - 6, photoSize + 12, photoSize + 12, 24);
   ctx.fill();
 
   ctx.save();
-  drawRoundedRectPath(ctx, photoX, photoY, photoSize, photoSize, 22);
+  drawRoundedRectPath(ctx, photoX, photoY, photoSize, photoSize, 20);
   ctx.fillStyle = '#111827';
   ctx.fill();
   ctx.clip();
@@ -334,57 +359,69 @@ export async function generateOfficialIdCardPdf({
   } else {
     ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'center';
-    ctx.font = `900 62px ${fontBengali}`;
-    ctx.fillText(getInitials(member, language), photoX + photoSize / 2, photoY + photoSize / 2 + 22);
+    ctx.font = `900 56px ${fontBengali}`;
+    ctx.fillText(getInitials(member, language), photoX + photoSize / 2, photoY + photoSize / 2 + 20);
   }
   ctx.restore();
 
   // Verified emerald check badge at bottom-right of photo
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.arc(photoX + photoSize - 6, photoY + photoSize - 6, 22, 0, Math.PI * 2);
+  ctx.arc(photoX + photoSize - 6, photoY + photoSize - 6, 20, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#059669';
   ctx.beginPath();
-  ctx.arc(photoX + photoSize - 6, photoY + photoSize - 6, 17, 0, Math.PI * 2);
+  ctx.arc(photoX + photoSize - 6, photoY + photoSize - 6, 15.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 3.5;
+  ctx.lineWidth = 3.2;
   ctx.beginPath();
-  ctx.moveTo(photoX + photoSize - 14, photoY + photoSize - 6);
+  ctx.moveTo(photoX + photoSize - 13, photoY + photoSize - 6);
   ctx.lineTo(photoX + photoSize - 8, photoY + photoSize);
-  ctx.lineTo(photoX + photoSize + 3, photoY + photoSize - 13);
+  ctx.lineTo(photoX + photoSize + 2, photoY + photoSize - 12);
   ctx.stroke();
 
   // Member Name (Bengali + English)
   const frontCenterX = leftCardX + cardW / 2;
   ctx.textAlign = 'center';
   ctx.fillStyle = '#0f172a';
-  ctx.font = `900 31px ${fontBengali}`;
-  const afterBnY = drawWrappedCenteredText(ctx, member.name.bn, frontCenterX, photoY + photoSize + 52, cardW - 60, 36, 2);
+  ctx.font = `900 30px ${fontBengali}`;
+  const afterBnY = drawWrappedCenteredText(ctx, member.name.bn, frontCenterX, photoY + photoSize + 44, cardW - 60, 34, 2);
 
   ctx.fillStyle = '#475569';
-  ctx.font = `700 21px ${fontMono}`;
-  const afterEnY = drawWrappedCenteredText(ctx, member.name.en, frontCenterX, afterBnY + 2, cardW - 60, 26, 2);
+  ctx.font = `700 20px ${fontMono}`;
+  const afterEnY = drawWrappedCenteredText(ctx, member.name.en, frontCenterX, afterBnY + 2, cardW - 60, 24, 2);
 
   // Crimson Designation Pill
   const desigText = member.designation.bn;
-  ctx.font = `800 22px ${fontBengali}`;
-  const pillW = Math.min(cardW - 64, Math.max(240, ctx.measureText(desigText).width + 54));
-  const pillY = afterEnY + 12;
+  ctx.font = `800 21px ${fontBengali}`;
+  const pillW = Math.min(cardW - 64, Math.max(240, ctx.measureText(desigText).width + 52));
+  const pillY = afterEnY + 10;
   ctx.fillStyle = '#c8102e';
-  drawRoundedRectPath(ctx, frontCenterX - pillW / 2, pillY, pillW, 44, 22);
+  drawRoundedRectPath(ctx, frontCenterX - pillW / 2, pillY, pillW, 42, 21);
   ctx.fill();
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(desigText, frontCenterX, pillY + 29, cardW - 84);
+  ctx.fillText(desigText, frontCenterX, pillY + 28, cardW - 84);
 
   ctx.fillStyle = '#64748b';
-  ctx.font = `600 18px ${fontMono}`;
-  ctx.fillText(member.designation.en, frontCenterX, pillY + 70, cardW - 60);
+  ctx.font = `600 17px ${fontMono}`;
+  ctx.fillText(member.designation.en, frontCenterX, pillY + 64, cardW - 60);
 
-  // Member Details Box
-  const infoBoxY = Math.max(pillY + 90, cardY + 662);
-  const infoBoxH = 148;
+  // Member Details Box (ID, optional Blood Group, NID, Mobile, 1-Year Term)
+  const rows: Array<{ label: string; value: string; highlightRed?: boolean }> = [
+    { label: 'সদস্য আইডি (ID):', value: memberCode },
+    ...(member.bloodGroup?.trim()
+      ? [{ label: 'রক্তের গ্রুপ (Blood):', value: member.bloodGroup.trim(), highlightRed: true }]
+      : []),
+    { label: 'এনআইডি (NID):', value: member.nid || 'দপ্তরে যাচাইকৃত' },
+    { label: 'মোবাইল (Mobile):', value: member.phone || 'দপ্তরে সংরক্ষিত' },
+    { label: 'পরিষদ মেয়াদ:', value: '২০২৬ - ২০২৭' }
+  ];
+
+  const infoBoxY = Math.max(pillY + 76, cardY + 584);
+  const footerY = cardY + cardH - 94;
+  const maxBoxH = Math.max(170, footerY - infoBoxY - 14);
+  const infoBoxH = Math.min(maxBoxH, rows.length === 5 ? 224 : 190);
   ctx.fillStyle = '#f8fafc';
   ctx.strokeStyle = '#cbd5e1';
   ctx.lineWidth = 2;
@@ -392,28 +429,23 @@ export async function generateOfficialIdCardPdf({
   ctx.fill();
   ctx.stroke();
 
-  const rows = [
-    ['সদস্য আইডি (ID):', memberCode],
-    ['পরিষদ মেয়াদ:', '২০২৬ - ২০২৮'],
-    ['অবস্থান / কর্মস্থল:', member.location || 'ঢাকা, বাংলাদেশ']
-  ];
-  rows.forEach(([label, val], idx) => {
-    const ry = infoBoxY + 40 + idx * 44;
+  const rowStep = (infoBoxH - 46) / Math.max(1, rows.length - 1);
+  rows.forEach((row, idx) => {
+    const ry = infoBoxY + 34 + idx * rowStep;
     ctx.textAlign = 'left';
     ctx.fillStyle = '#64748b';
-    ctx.font = `600 19px ${fontBengali}`;
-    ctx.fillText(label, leftCardX + 54, ry);
+    ctx.font = `600 18px ${fontBengali}`;
+    ctx.fillText(row.label, leftCardX + 52, ry);
 
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#0f172a';
-    ctx.font = `800 20px ${fontBengali}`;
-    ctx.fillText(val, leftCardX + cardW - 54, ry, 260);
+    ctx.fillStyle = row.highlightRed ? '#c8102e' : '#0f172a';
+    ctx.font = `800 19px ${fontBengali}`;
+    ctx.fillText(row.value, leftCardX + cardW - 52, ry, 250);
   });
 
-  // Bottom Validity & Signature Footer
-  const footerY = cardY + cardH - 96;
+  // Bottom Validity & Authentic Chairman Signature Footer
   ctx.fillStyle = '#f1f5f9';
-  ctx.fillRect(leftCardX, footerY, cardW, 96);
+  ctx.fillRect(leftCardX, footerY, cardW, 94);
   ctx.strokeStyle = '#cbd5e1';
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -424,22 +456,27 @@ export async function generateOfficialIdCardPdf({
   ctx.textAlign = 'left';
   ctx.fillStyle = '#047857';
   ctx.font = `800 18px ${fontMono}`;
-  ctx.fillText('✓ ACTIVE & VERIFIED', leftCardX + 34, footerY + 58);
+  ctx.fillText('✓ ACTIVE & VERIFIED', leftCardX + 34, footerY + 62);
 
-  // Signature line
+  if (signatureImg) {
+    drawContainImage(ctx, signatureImg, leftCardX + cardW - 228, footerY + 4, 198, 48);
+  } else {
+    ctx.fillStyle = '#64748b';
+    ctx.textAlign = 'center';
+    ctx.font = `italic 15px Georgia, serif`;
+    ctx.fillText('Authorized Signature', leftCardX + cardW - 129, footerY + 40);
+  }
+
   ctx.strokeStyle = '#334155';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(leftCardX + cardW - 220, footerY + 48);
-  ctx.lineTo(leftCardX + cardW - 34, footerY + 48);
+  ctx.moveTo(leftCardX + cardW - 230, footerY + 54);
+  ctx.lineTo(leftCardX + cardW - 28, footerY + 54);
   ctx.stroke();
-  ctx.fillStyle = '#64748b';
-  ctx.textAlign = 'center';
-  ctx.font = `italic 15px Georgia, serif`;
-  ctx.fillText('Authorized Signature', leftCardX + cardW - 127, footerY + 38);
   ctx.fillStyle = '#0f172a';
-  ctx.font = `700 18px ${fontBengali}`;
-  ctx.fillText('চেয়ারম্যান / মহাসচিব', leftCardX + cardW - 127, footerY + 75);
+  ctx.textAlign = 'center';
+  ctx.font = `700 17.5px ${fontBengali}`;
+  ctx.fillText('চেয়ারম্যান (Chairman)', leftCardX + cardW - 129, footerY + 80);
 
   ctx.restore();
 
@@ -450,7 +487,7 @@ export async function generateOfficialIdCardPdf({
   ctx.stroke();
 
   // ========================
-  // BACK SIDE CARD
+  // BACK SIDE CARD (Crimson & Gold Theme + Official Backside Info + QR Code)
   // ========================
   ctx.save();
   drawRoundedRectPath(ctx, rightCardX, cardY, cardW, cardH, 22);
@@ -458,112 +495,230 @@ export async function generateOfficialIdCardPdf({
   ctx.fill();
   ctx.clip();
 
+  // Subtle watermark seal
+  if (logoImg) {
+    ctx.save();
+    ctx.globalAlpha = 0.05;
+    ctx.drawImage(logoImg, rightCardX + (cardW - 340) / 2, cardY + 340, 340, 340);
+    ctx.restore();
+  }
+
+  const backCenterX = rightCardX + cardW / 2;
+
   // Dark Header + Lanyard Slot
   ctx.fillStyle = '#0f172a';
-  ctx.fillRect(rightCardX, cardY, cardW, 134);
+  ctx.fillRect(rightCardX, cardY, cardW, 126);
   ctx.fillStyle = '#ffffff';
-  drawRoundedRectPath(ctx, rightCardX + cardW / 2 - 48, cardY + 14, 96, 14, 7);
+  drawRoundedRectPath(ctx, backCenterX - 48, cardY + 12, 96, 12, 6);
   ctx.fill();
 
   ctx.fillStyle = '#c8102e';
-  ctx.fillRect(rightCardX, cardY + 130, cardW, 6);
+  ctx.fillRect(rightCardX, cardY + 122, cardW, 5);
 
-  const backCenterX = rightCardX + cardW / 2;
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fbbf24';
   ctx.font = `800 20px ${fontMono}`;
-  ctx.fillText('DIGITAL QR VERIFICATION', backCenterX, cardY + 76);
-  ctx.fillStyle = '#cbd5e1';
-  ctx.font = `600 19px ${fontBengali}`;
-  ctx.fillText('অনলাইন সত্যতা ও বৈধতা যাচাইকরণ', backCenterX, cardY + 110);
+  ctx.fillText('Please Provide Necessary Lawful Support', backCenterX, cardY + 66);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = `600 16.5px ${fontMono}`;
+  ctx.fillText('to the Card Holder  •  DIGITAL QR VERIFICATION', backCenterX, cardY + 98);
 
-  // QR Box
-  const qrBoxSize = 310;
-  const qrBoxX = backCenterX - qrBoxSize / 2;
-  const qrBoxY = cardY + 168;
+  // Bengali Cooperation Appeal Strip
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(rightCardX, cardY + 127, cardW, 88);
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(rightCardX, cardY + 215);
+  ctx.lineTo(rightCardX + cardW, cardY + 215);
+  ctx.stroke();
+
+  ctx.fillStyle = '#1e293b';
+  ctx.font = `600 17px ${fontBengali}`;
+  drawWrappedCenteredText(
+    ctx,
+    'পরিচয়পত্র বহনকারীকে পেশাগত দায়িত্ব পালনকালে আইনগতভাবে সর্বাত্মক সহযোগিতা প্রদানের জন্য প্রশাসনসহ সর্বমহলের প্রতি অনুরোধ রইল।',
+    backCenterX,
+    cardY + 156,
+    cardW - 56,
+    24,
+    3
+  );
+
+  // "If Found Please Return to It:" Crimson Ribbon
+  ctx.fillStyle = '#c8102e';
+  drawRoundedRectPath(ctx, rightCardX + 26, cardY + 230, cardW - 52, 34, 6);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `italic 700 18px Georgia, serif`;
+  ctx.fillText('If Found Please Return to It:', backCenterX, cardY + 253);
+
+  // Organization Name & Head Office Address
+  ctx.fillStyle = '#0f172a';
+  ctx.font = `800 19px ${fontBengali}`;
+  ctx.fillText('বাংলাদেশ লিগ্যাল এন্ড হিউম্যান রাইটস্ সার্ভিসেস ফাউন্ডেশন', backCenterX, cardY + 292, cardW - 44);
+
+  ctx.fillStyle = '#475569';
+  ctx.font = `700 14.5px ${fontMono}`;
+  ctx.fillText('Bangladesh Legal & Human Rights Services Foundation', backCenterX, cardY + 318, cardW - 44);
+
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(rightCardX + 34, cardY + 332);
+  ctx.lineTo(rightCardX + cardW - 34, cardY + 332);
+  ctx.stroke();
+
+  ctx.fillStyle = '#c8102e';
+  ctx.font = `800 14.5px ${fontMono}`;
+  ctx.fillText('ADDRESS / প্রধান কার্যালয়', backCenterX, cardY + 356);
+
+  ctx.fillStyle = '#0f172a';
+  ctx.font = `600 15.5px ${fontBengali}`;
+  drawWrappedCenteredText(
+    ctx,
+    '১৪ কোর্ট হাউজ স্ট্রীট, জাওয়াহের কমপ্লেক্স, ৩য় তলা, রুম নাম্বার: ৩০৪, কোতোয়ালি, জজ কোর্ট, ঢাকা-১১০০',
+    backCenterX,
+    cardY + 383,
+    cardW - 52,
+    22,
+    2
+  );
+
+  ctx.fillStyle = '#64748b';
+  ctx.font = `600 13px ${fontMono}`;
+  ctx.fillText(
+    '14, Court House Street, Jawaher Complex, 2nd Floor, Room No-304, Kotwali, Dhaka-1100',
+    backCenterX,
+    cardY + 432,
+    cardW - 44
+  );
+
+  // Middle Split Card: QR Code (Left) + Chairman Contact Details (Right)
+  const splitY = cardY + 452;
+  const splitH = 342;
+  ctx.fillStyle = '#f8fafc';
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 2;
+  drawRoundedRectPath(ctx, rightCardX + 26, splitY, cardW - 52, splitH, 14);
+  ctx.fill();
+  ctx.stroke();
+
+  const qrSize = 188;
+  const qrX = rightCardX + 44;
+  const qrY = splitY + 46;
   ctx.fillStyle = '#ffffff';
   ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 4;
-  drawRoundedRectPath(ctx, qrBoxX, qrBoxY, qrBoxSize, qrBoxSize, 20);
+  ctx.lineWidth = 3.5;
+  drawRoundedRectPath(ctx, qrX, qrY, qrSize, qrSize, 12);
   ctx.fill();
   ctx.stroke();
 
   if (qrImg) {
-    ctx.drawImage(qrImg, qrBoxX + 18, qrBoxY + 18, qrBoxSize - 36, qrBoxSize - 36);
+    ctx.drawImage(qrImg, qrX + 10, qrY + 10, qrSize - 20, qrSize - 20);
   }
 
-  // Center Logo inside QR
   if (logoImg) {
+    const qrCenterX = qrX + qrSize / 2;
+    const qrCenterY = qrY + qrSize / 2;
     ctx.save();
     ctx.beginPath();
-    ctx.arc(backCenterX, qrBoxY + qrBoxSize / 2, 28, 0, Math.PI * 2);
+    ctx.arc(qrCenterX, qrCenterY, 20, 0, Math.PI * 2);
     ctx.fillStyle = '#ffffff';
     ctx.fill();
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2.5;
     ctx.strokeStyle = '#c8102e';
     ctx.stroke();
     ctx.clip();
-    ctx.drawImage(logoImg, backCenterX - 22, qrBoxY + qrBoxSize / 2 - 22, 44, 44);
+    ctx.drawImage(logoImg, qrCenterX - 15, qrCenterY - 15, 30, 30);
     ctx.restore();
   }
 
-  ctx.fillStyle = '#0f172a';
-  ctx.font = `700 20px ${fontBengali}`;
-  ctx.fillText('স্মার্টফোন ক্যামেরা দিয়ে স্ক্যান করে যাচাই করুন', backCenterX, qrBoxY + qrBoxSize + 38);
-
-  ctx.fillStyle = '#64748b';
-  ctx.font = `600 15px ${fontMono}`;
-  ctx.fillText(verifyUrl, backCenterX, qrBoxY + qrBoxSize + 68, cardW - 60);
-
-  // Secretariat Contact Box
-  const contactBoxY = qrBoxY + qrBoxSize + 94;
-  ctx.fillStyle = '#f8fafc';
-  ctx.strokeStyle = '#cbd5e1';
-  ctx.lineWidth = 2;
-  drawRoundedRectPath(ctx, rightCardX + 34, contactBoxY, cardW - 68, 200, 14);
-  ctx.fill();
-  ctx.stroke();
-
   ctx.textAlign = 'center';
   ctx.fillStyle = '#0f172a';
-  ctx.font = `800 20px ${fontBengali}`;
-  ctx.fillText('কেন্দ্রীয় কার্যালয় ও ২৪/৭ জরুরি হটলাইন', backCenterX, contactBoxY + 38);
+  ctx.font = `800 14px ${fontMono}`;
+  ctx.fillText('Scan QR to Verify', qrX + qrSize / 2, qrY + qrSize + 28);
+  ctx.fillStyle = '#64748b';
+  ctx.font = `600 12.5px ${fontBengali}`;
+  ctx.fillText('মোবাইল ক্যামেরায় যাচাই করুন', qrX + qrSize / 2, qrY + qrSize + 50);
 
-  ctx.fillStyle = '#334155';
-  ctx.font = `600 18px ${fontBengali}`;
-  ctx.fillText('১৪ কোর্ট হাউজ স্ট্রীট, জজ কোর্ট, ঢাকা-১১০০', backCenterX, contactBoxY + 74);
+  // Right Column: Chairman Authority Block
+  const authX = rightCardX + 254;
+  const authMaxW = 282;
+  ctx.textAlign = 'left';
 
-  ctx.fillStyle = '#c8102e';
-  ctx.font = `800 19px ${fontMono}`;
-  ctx.fillText('+৮৮০ ১৬৭৬-৬৭৭৩৮৯, +৮৮০ ১৯১২-৫৪৯৬৮৩', backCenterX, contactBoxY + 112);
-
-  ctx.fillStyle = '#475569';
-  ctx.font = `600 17px ${fontMono}`;
-  ctx.fillText('Web: https://blhrsf.bd  •  info@blhrsf.bd', backCenterX, contactBoxY + 150);
+  ctx.fillStyle = '#0f172a';
+  ctx.font = `900 16.5px ${fontMono}`;
+  ctx.fillText('IBRAHIM KHALIL (MAJUMDER)', authX, splitY + 52, authMaxW);
 
   ctx.fillStyle = '#047857';
-  ctx.font = `700 17px ${fontBengali}`;
-  ctx.fillText('গভঃ রেজিস্ট্রেশন নং: এস-১২৮৮৪', backCenterX, contactBoxY + 182);
+  ctx.font = `700 14.5px ${fontMono}`;
+  ctx.fillText('Advocate, Bangladesh Supreme Court', authX, splitY + 78, authMaxW);
 
-  // Lost/Return Notice
-  ctx.fillStyle = '#64748b';
-  ctx.font = `600 17px ${fontBengali}`;
-  drawWrappedCenteredText(
-    ctx,
-    'এই পরিচয়পত্রটি BLHRSF-এর প্রাতিষ্ঠানিক সম্পত্তি। কোথাও পাওয়া গেলে অনুগ্রহ করে নিকটস্থ কার্যালয় অথবা উপরোক্ত হটলাইনে যোগাযোগ করুন।',
-    backCenterX,
-    contactBoxY + 236,
-    cardW - 70,
-    24,
-    2
-  );
+  ctx.fillStyle = '#0f172a';
+  ctx.font = `700 14.5px ${fontMono}`;
+  ctx.fillText('Chairman: BLHRSF', authX, splitY + 104, authMaxW);
 
-  // Bottom Crimson Strip
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(authX, splitY + 122);
+  ctx.lineTo(authX + authMaxW, splitY + 122);
+  ctx.stroke();
+
+  ctx.fillStyle = '#475569';
+  ctx.font = `600 13px ${fontMono}`;
+  ctx.fillText('E-mail:', authX, splitY + 148);
+  ctx.font = `700 13.5px ${fontMono}`;
+  ctx.fillText('ibrahimkhaliladvocate@gmail.com', authX, splitY + 168, authMaxW);
+
   ctx.fillStyle = '#c8102e';
-  ctx.fillRect(rightCardX, cardY + cardH - 54, cardW, 54);
+  ctx.font = `800 17px ${fontMono}`;
+  ctx.fillText('+88 01912-549683', authX, splitY + 206, authMaxW);
+  ctx.fillText('+88 01676-677389', authX, splitY + 234, authMaxW);
+
+  ctx.fillStyle = '#0f172a';
+  ctx.font = `700 14.5px ${fontMono}`;
+  ctx.fillText('web: blhrsf.bd  •  blhrsf.com', authX, splitY + 272, authMaxW);
+
+  ctx.fillStyle = '#64748b';
+  ctx.font = `600 13px ${fontBengali}`;
+  ctx.fillText('২৪/৭ দপ্তর যাচাই ও জরুরি সহায়তা', authX, splitY + 302, authMaxW);
+
+  // Back Card Bottom Reg No, Scan URL & Chairman Signature
+  const backFooterY = cardY + cardH - 134;
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#0f172a';
+  ctx.font = `800 16px ${fontMono}`;
+  ctx.fillText('Reg No. S-10428 of 09', rightCardX + 30, backFooterY + 34);
+
+  ctx.fillStyle = '#64748b';
+  ctx.font = `600 12.5px ${fontMono}`;
+  ctx.fillText(verifyUrl, rightCardX + 30, backFooterY + 60, 320);
+
+  if (signatureImg) {
+    drawContainImage(ctx, signatureImg, rightCardX + cardW - 190, backFooterY + 2, 160, 40);
+  }
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(rightCardX + cardW - 190, backFooterY + 44);
+  ctx.lineTo(rightCardX + cardW - 28, backFooterY + 44);
+  ctx.stroke();
+  ctx.fillStyle = '#0f172a';
+  ctx.textAlign = 'center';
+  ctx.font = `700 15px ${fontMono}`;
+  ctx.fillText('Chairman', rightCardX + cardW - 109, backFooterY + 66);
+
+  // Bottom Crimson Strip with Gold Top Hairline
+  ctx.fillStyle = '#fbbf24';
+  ctx.fillRect(rightCardX, cardY + cardH - 54, cardW, 4);
+  ctx.fillStyle = '#c8102e';
+  ctx.fillRect(rightCardX, cardY + cardH - 50, cardW, 50);
   ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
   ctx.font = `700 18px ${fontBengali}`;
-  ctx.fillText('ন্যায়বিচার  •  মানবাধিকার  •  বিশ্ব শান্তি', backCenterX, cardY + cardH - 20);
+  ctx.fillText('ন্যায়বিচার  •  মানবাধিকার  •  বিশ্ব শান্তি', backCenterX, cardY + cardH - 17);
 
   ctx.restore();
 
@@ -574,7 +729,7 @@ export async function generateOfficialIdCardPdf({
   ctx.stroke();
 
   // 3. A4 Sheet Bottom Verification Specs & Footer
-  const specBoxY = cardY + cardH + 95;
+  const specBoxY = cardY + cardH + 75;
   ctx.fillStyle = '#f8fafc';
   ctx.strokeStyle = '#e2e8f0';
   ctx.lineWidth = 2;

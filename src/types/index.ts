@@ -203,6 +203,8 @@ export interface CommitteeMember {
   rank: number;
   avatarUrl?: string;
   phone?: string;
+  nid?: string;
+  bloodGroup?: string;
   email?: string;
   location?: string;
   isKeyLeader?: boolean;
@@ -223,6 +225,7 @@ export interface MembershipApplication {
   phone: string;
   email?: string;
   nid: string;
+  bloodGroup?: string;
   profession: string;
   membershipType: MembershipType;
   division: BangladeshDivision | string;
